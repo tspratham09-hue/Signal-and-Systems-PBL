@@ -11,6 +11,7 @@ This interactive 3D engineering tool investigates **how periodic and non-periodi
   producing a **continuous rippled spectrum** that varies smoothly across every frequency.
 * **Wiener Spectral Periodicity Index:** Quantifies periodicity live from spectral flatness ($\text{SFM}$).
 * **Ultra-Smooth 60 FPS $T_0 \to \infty$ Convergence:** Uses GPU `InstancedMesh` pillar batching, cached label textures, and cleanly isolated static/dynamic scene groups so sweeping $T_0 \to \infty$ glides smoothly with zero lag.
+* **High-DPI 2D Reference Oscilloscope:** Renders crisp graticules, numeric axis ticks, and synchronized time/frequency traces.
 
 ---
 
@@ -20,7 +21,8 @@ This interactive 3D engineering tool investigates **how periodic and non-periodi
 | :--- | :--- |
 | `index.html` | Clean PBL layout, 6 interactive modes, 5-step guided viva card, and controls |
 | `style.css` | Base layout, responsive grid, and obsidian/projector light-mode structure |
-| `polish.css` | Lab-instrument visual polish (IBM Plex typography, phosphor-cyan sliders, refined cards & accessibility) |
+| `polish.css` | Lab-instrument visual polish (IBM Plex typography, phosphor-cyan sliders, refined cards) |
 | `signals_math.js` | Exact CTFS/CTFT math engine, cached energy/band calculations, and Wiener SFM |
 | `live_lab.js` | Live Web Audio microphone 3D FFT classifier (Mode 6) and CTFS/CTFT audio synth |
-| `app_3d.js` | High-performance 60 FPS Three.js 3D renderer with `InstancedMesh` batching & 2D scope |
+| `app_3d.js` | High-performance 60 FPS Three.js 3D renderer with `InstancedMesh` batching |
+| `scope.js` | High-DPI 2D reference oscilloscope with graticule, numeric ticks, and Mode 6 safety |

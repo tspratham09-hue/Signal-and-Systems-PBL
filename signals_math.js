@@ -387,3 +387,68 @@ function runVerification() {
     });
     return { ctft, parseval: par };
 }
+
+
+// =========================================================================
+// FAST MEMOIZATION CACHE (Eliminates redundant numerical integration during
+// smooth 60 FPS Sweep T0 -> infinity and Sweep N animations!)
+// =========================================================================
+let _npEnergyCacheKey = "";
+let _npEnergyCacheVal = 3.2;
+
+function computeNonPeriodicTotalEnergyCached(A, tau, shape, wc, K, d1, d2, d3, t0 = 0.0) {
+    const key = `${A}|${tau}|${shape}|${wc}|${K}|${d1}|${d2}|${d3}|${t0}`;
+    if (key === _npEnergyCacheKey) return _npEnergyCacheVal;
+    _npEnergyCacheKey = key;
+    _npEnergyCacheVal = computeNonPeriodicTotalEnergy(A, tau, shape, wc, K, d1, d2, d3, t0);
+    return _npEnergyCacheVal;
+}
+
+let _npBandCacheKey = "";
+let _npBandCacheVal = { npBandEnergy: 0.0, npPeakInBand: 0.0 };
+
+function computeNonPeriodicBandEnergyCached(A, tau, shape, wc, K, d1, d2, d3, wMin, wMax) {
+    const key = `${A}|${tau}|${shape}|${wc}|${K}|${d1}|${d2}|${d3}|${wMin}|${wMax}`;
+    if (key === _npBandCacheKey) return _npBandCacheVal;
+
+    const numSteps = 320;
+    const dw = (wMax - wMin) / numSteps;
+    let npBandEnergy = 0.0, npPeakInBand = 0.0;
+    if (dw > 0) {
+        for (let i = 0; i <= numSteps; i++) {
+            const w = wMin + i * dw;
+            const wt = (i === 0 || i === numSteps) ? 0.5 : 1.0;
+            const res = calculateNonPeriodicCTFT(w, A, tau, shape, wc, K, d1, d2, d3, 0.0);
+            if (res.mag > npPeakInBand) npPeakInBand = res.mag;
+            npBandEnergy += wt * res.mag * res.mag * dw;
+        }
+        npBandEnergy /= (2 * Math.PI);
+    }
+    _npBandCacheKey = key;
+    _npBandCacheVal = { npBandEnergy, npPeakInBand };
+    return _npBandCacheVal;
+}
+
+function computeFrequencyBandComparisonFast(A, T0, tau, shape, wc, K, d1, d2, d3, wMin, wMax, totalPower, totalEnergy) {
+    const w0 = (2 * Math.PI) / T0;
+    let harmCount = 0, periodicBandPower = 0.0;
+    for (let k = Math.ceil(wMin / w0); k <= Math.floor(wMax / w0); k++) {
+        const wk = k * w0;
+        if (wk >= wMin - 1e-6 && wk <= wMax + 1e-6) {
+            harmCount++;
+            const ck = calculateSinglePulseCTFT(wk, A, tau, shape, wc) / T0;
+            periodicBandPower += ck * ck;
+        }
+    }
+    const npB = computeNonPeriodicBandEnergyCached(A, tau, shape, wc, K, d1, d2, d3, wMin, wMax);
+    const pPct = (totalPower > 1e-9) ? Math.min(100.0, (periodicBandPower / totalPower) * 100.0) : 0.0;
+    const ePct = (totalEnergy > 1e-9) ? Math.min(100.0, (npB.npBandEnergy / totalEnergy) * 100.0) : 0.0;
+    return {
+        harmCount,
+        periodicBandPower,
+        pPct,
+        npBandEnergy: npB.npBandEnergy,
+        ePct,
+        npPeakInBand: npB.npPeakInBand
+    };
+}

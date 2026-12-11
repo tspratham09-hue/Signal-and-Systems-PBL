@@ -1,12 +1,8 @@
 // =========================================================================
 // live_lab.js
-// Real-World National-Level Intelligence Modules:
-//   * Mode 6: Live Microphone Web Audio FFT + Synthetic Tone/Clap Simulator
-//   * Mode 7: Biomedical ECG Arrhythmia & Industrial Motor Bearing Crack Lab
-//   * Mode 8: Judge Draw-Any-Wave Pad + Live DFT + Web Audio Signal Synth
+// Live Microphone Web Audio 3D FFT Classifier (Mode 6) & CTFS/CTFT Audio Synth
 // =========================================================================
 
-// --- Shared Web Audio State ---
 let audioCtx = null;
 let micStream = null;
 let micAnalyser = null;
@@ -14,7 +10,6 @@ let micTimeBuf = null;
 let micFreqBuf = null;
 let isMicActive = false;
 
-// Fallback synthetic live stream for Mode 6 (works offline / without mic!)
 let synthLiveMode = 'tone';   // 'tone' | 'clap' | 'chord'
 let synthClapTimestamp = 0;
 
@@ -29,7 +24,6 @@ function ensureAudioContext() {
     return audioCtx;
 }
 
-// Toggle Live Microphone capture for Mode 6
 async function toggleLiveMic() {
     const btn = document.getElementById('btn_mic_toggle');
     const st = document.getElementById('mic_status_text');
@@ -68,7 +62,6 @@ async function toggleLiveMic() {
     }
 }
 
-// Instant Classroom Demo Triggers for Mode 6 (also plays audible sound!)
 function triggerSyntheticDemo(type) {
     if (isMicActive) toggleLiveMic();
     synthLiveMode = type;
@@ -76,7 +69,7 @@ function triggerSyntheticDemo(type) {
 
     const st = document.getElementById('mic_status_text');
     if (type === 'tone') {
-        st.innerText = "Demo: Pure 220 Hz + 2nd Harmonic → Sharp Periodic CTFS Spikes!";
+        st.innerText = "Demo: Pure 220 Hz + Harmonics → Sharp Periodic CTFS Spikes!";
         playQuickDemoSound('tone');
     } else if (type === 'clap') {
         st.innerText = "Demo: Impulse Hand Clap → Broadband Continuous Non-Periodic CTFT!";
@@ -87,7 +80,6 @@ function triggerSyntheticDemo(type) {
     }
 }
 
-// Capture current live frame (real microphone OR synthetic demo)
 function getLiveAudioFrame(tSec) {
     const timePts = new Float32Array(128);
     const freqMags = new Float32Array(96);
@@ -104,7 +96,6 @@ function getLiveAudioFrame(tSec) {
             freqMags[i] = micFreqBuf[i] / 255.0;
         }
     } else {
-        // High-realism synthetic live signal for guaranteed zero-fail classroom demos
         const dtClap = tSec - synthClapTimestamp;
         if (synthLiveMode === 'clap') {
             const env = Math.exp(-3.2 * (dtClap % 1.8));
@@ -135,7 +126,6 @@ function getLiveAudioFrame(tSec) {
                 freqMags[i] = Math.min(1.0, p1 + p2 + p3 + p4 + 0.008);
             }
         } else {
-            // Pure periodic fundamental + 2nd & 3rd harmonics
             for (let i = 0; i < timePts.length; i++) {
                 const u = (i / timePts.length) * 2 * Math.PI;
                 timePts[i] = 0.72 * Math.sin(5 * u + tSec * 14) +
@@ -151,214 +141,14 @@ function getLiveAudioFrame(tSec) {
         }
     }
 
-    // Compute Wiener Spectral Flatness & Periodicity Index live
     const powerBins = new Float32Array(freqMags.length);
-    let peakIdx = 0, peakVal = 0;
     for (let i = 0; i < freqMags.length; i++) {
         powerBins[i] = freqMags[i] * freqMags[i];
-        if (freqMags[i] > peakVal) { peakVal = freqMags[i]; peakIdx = i; }
     }
     const stats = computeSpectralFlatness(powerBins);
-    return { timePts, freqMags, sfm: stats.sfm, periodicityPct: stats.periodicityPct, peakIdx };
+    return { timePts, freqMags, sfm: stats.sfm, periodicityPct: stats.periodicityPct };
 }
 
-// =========================================================================
-// MODE 7: REAL-WORLD ECG ARRHYTHMIA & MOTOR BEARING CRACK SIMULATOR
-// =========================================================================
-
-// Realistic single P-QRS-T cardiac heartbeat pulse centered at t = 0
-function evaluateECGBeat(dt) {
-    const P = 0.14 * Math.exp(-Math.pow((dt + 0.18) / 0.045, 2));
-    const Q = -0.18 * Math.exp(-Math.pow((dt + 0.04) / 0.015, 2));
-    const R = 1.05 * Math.exp(-Math.pow(dt / 0.020, 2));
-    const S = -0.26 * Math.exp(-Math.pow((dt - 0.04) / 0.016, 2));
-    const T = 0.28 * Math.exp(-Math.pow((dt - 0.22) / 0.070, 2));
-    return P + Q + R + S + T;
-}
-
-// Build healthy periodic signal + optional non-periodic anomaly & their DFT spectra
-function generateFaultLabData(domain, injectFault, severity) {
-    const N = 128;
-    const healthy = new Float32Array(N);
-    const faulty = new Float32Array(N);
-    const anomalyOnly = new Float32Array(N);
-
-    for (let n = 0; n < N; n++) {
-        const u = n / N; // [0, 1) representing 4 full cycles (4 seconds)
-        const t = u * 4.0;
-        let hVal = 0.0;
-        let fPart = 0.0;
-
-        if (domain === 'ecg') {
-            // Healthy: 4 uniform beats at t = 0.5, 1.5, 2.5, 3.5 s (60 BPM)
-            for (let b = 0; b < 4; b++) {
-                hVal += evaluateECGBeat(t - (0.5 + b * 1.0));
-            }
-            // Non-periodic fault: Premature Ventricular Contraction (PVC) wide ectopic spike at t = 1.92 s + irregular skip
-            if (injectFault) {
-                const dtPVC = t - 1.92;
-                fPart = severity * (
-                    0.95 * Math.exp(-Math.pow(dtPVC / 0.055, 2)) -
-                    0.65 * Math.exp(-Math.pow((dtPVC - 0.11) / 0.075, 2))
-                );
-            }
-        } else {
-            // Industrial Rotating Motor: pure periodic shaft fundamental (f0 = 4 cycles) + 2nd & 3rd harmonics
-            hVal = 0.68 * Math.sin(2 * Math.PI * 4 * u) +
-                   0.28 * Math.sin(2 * Math.PI * 8 * u + 0.4) +
-                   0.14 * Math.sin(2 * Math.PI * 12 * u);
-
-            // Bearing micro-crack: non-periodic damped high-frequency impact shock at irregular times!
-            if (injectFault) {
-                const shock1 = (t >= 1.35) ? Math.exp(-14.0 * (t - 1.35)) * Math.sin(2 * Math.PI * 26 * (t - 1.35)) : 0.0;
-                const shock2 = (t >= 2.88) ? Math.exp(-16.0 * (t - 2.88)) * Math.sin(2 * Math.PI * 29 * (t - 2.88)) : 0.0;
-                fPart = severity * 0.95 * (shock1 + 0.85 * shock2);
-            }
-        }
-
-        healthy[n] = hVal;
-        anomalyOnly[n] = fPart;
-        faulty[n] = hVal + fPart;
-    }
-
-    const dftHealthy = computeRealDFT(healthy);
-    const dftFaulty = computeRealDFT(faulty);
-    const dftAnomaly = computeRealDFT(anomalyOnly);
-
-    const pHealthy = dftHealthy.slice(1).map(b => b.mag * b.mag);
-    const pFaulty = dftFaulty.slice(1).map(b => b.mag * b.mag);
-    const statsH = computeSpectralFlatness(pHealthy);
-    const statsF = computeSpectralFlatness(pFaulty);
-
-    // Inter-harmonic fault energy ratio (measures non-periodic spectral leakage!)
-    let faultEnergy = 0.0, totalEnergy = 1e-9;
-    for (let i = 1; i < dftFaulty.length; i++) {
-        faultEnergy += dftAnomaly[i].mag * dftAnomaly[i].mag;
-        totalEnergy += dftFaulty[i].mag * dftFaulty[i].mag;
-    }
-    const anomalyRatioPct = Math.min(100.0, (faultEnergy / totalEnergy) * 100.0);
-
-    return {
-        healthy, faulty, anomalyOnly,
-        dftHealthy, dftFaulty, dftAnomaly,
-        healthyPI: statsH.periodicityPct,
-        faultyPI: statsF.periodicityPct,
-        faultySFM: statsF.sfm,
-        anomalyRatioPct
-    };
-}
-
-// =========================================================================
-// MODE 8: JUDGE INTERACTIVE DRAW-ANY-WAVE PAD + AUDIO SYNTHESIZER
-// =========================================================================
-const DRAW_N = 96;
-let drawnSamples = new Float32Array(DRAW_N);
-let drawnDFT = [];
-let isDrawingOnPad = false;
-let lastDrawIdx = -1;
-
-function loadDrawPreset(type) {
-    for (let i = 0; i < DRAW_N; i++) {
-        const u = i / DRAW_N;
-        if (type === 'square') {
-            drawnSamples[i] = (u < 0.25 || (u >= 0.5 && u < 0.75)) ? 0.85 : -0.65;
-        } else if (type === 'saw') {
-            drawnSamples[i] = ((u * 2) % 1.0) * 1.6 - 0.8;
-        } else if (type === 'ecg') {
-            const t = (u * 2.0) % 1.0;
-            drawnSamples[i] = evaluateECGBeat(t - 0.45) * 0.9;
-        } else {
-            // Irregular non-periodic burst (two unequal pulses!)
-            const p1 = (Math.abs(u - 0.22) < 0.06) ? 0.9 : 0.0;
-            const p2 = (Math.abs(u - 0.68) < 0.09) ? 0.9 : 0.0;
-            drawnSamples[i] = p1 + p2 - 0.15;
-        }
-    }
-    recomputeDrawnDFT();
-    renderDrawPad();
-    if (typeof updatePlot === 'function') updatePlot();
-}
-
-function recomputeDrawnDFT() {
-    drawnDFT = computeRealDFT(drawnSamples);
-}
-
-function renderDrawPad() {
-    const pad = document.getElementById('drawPad');
-    if (!pad) return;
-    const ctx = pad.getContext('2d');
-    const W = pad.width, H = pad.height;
-    ctx.clearRect(0, 0, W, H);
-
-    // Center zero line
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2);
-    ctx.stroke();
-
-    // Drawn waveform
-    ctx.strokeStyle = "#ffbe0b";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    for (let i = 0; i < DRAW_N; i++) {
-        const x = (i / (DRAW_N - 1)) * W;
-        const y = H / 2 - drawnSamples[i] * (H * 0.42);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-}
-
-function initDrawPadEvents() {
-    const pad = document.getElementById('drawPad');
-    if (!pad) return;
-
-    const setSampleFromEvent = (e) => {
-        const rect = pad.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-        const ny = Math.max(-1, Math.min(1, 1 - 2 * ((clientY - rect.top) / rect.height)));
-        const idx = Math.min(DRAW_N - 1, Math.floor(nx * DRAW_N));
-
-        // Linearly interpolate between last pointer index and current index so strokes have zero gaps
-        if (lastDrawIdx >= 0 && Math.abs(idx - lastDrawIdx) > 1) {
-            const step = idx > lastDrawIdx ? 1 : -1;
-            const startVal = drawnSamples[lastDrawIdx];
-            const dist = Math.abs(idx - lastDrawIdx);
-            for (let k = step; k !== (idx - lastDrawIdx) + step; k += step) {
-                const frac = Math.abs(k) / dist;
-                drawnSamples[lastDrawIdx + k] = startVal + (ny - startVal) * frac;
-            }
-        }
-        drawnSamples[idx] = ny;
-        lastDrawIdx = idx;
-
-        recomputeDrawnDFT();
-        renderDrawPad();
-        if (typeof updatePlot === 'function') updatePlot();
-    };
-
-    pad.addEventListener('pointerdown', (e) => {
-        isDrawingOnPad = true;
-        lastDrawIdx = -1;
-        setSampleFromEvent(e);
-    });
-    window.addEventListener('pointermove', (e) => {
-        if (!isDrawingOnPad) return;
-        setSampleFromEvent(e);
-    });
-    window.addEventListener('pointerup', () => {
-        isDrawingOnPad = false;
-        lastDrawIdx = -1;
-    });
-
-    loadDrawPreset('square');
-}
-
-// =========================================================================
-// WEB AUDIO API SOUND SYNTHESIZER ("HEAR PERIODIC vs. NON-PERIODIC")
-// =========================================================================
 function playQuickDemoSound(kind) {
     const ctx = ensureAudioContext();
     const now = ctx.currentTime;
@@ -395,34 +185,23 @@ function playQuickDemoSound(kind) {
     }
 }
 
-// Synthesize the actual Fourier Series (periodic musical pitch) vs. Non-Periodic irregular clicks!
 function playAudioPreview(kind) {
     const ctx = ensureAudioContext();
     const now = ctx.currentTime;
     const p = readParams();
-    const mode = document.getElementById('viewMode').value;
 
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.20, now);
     master.connect(ctx.destination);
 
     if (kind === 'periodic') {
-        // Synthesize true PeriodicWave from either Drawn DFT (Mode 8) or analytical CTFS harmonics (Modes 1-5)
         const maxH = Math.min(24, Math.max(8, p.N));
         const real = new Float32Array(maxH + 1);
         const imag = new Float32Array(maxH + 1);
-
-        if (mode === 'draw_epicycle' && drawnDFT.length > 2) {
-            for (let k = 1; k <= Math.min(maxH, drawnDFT.length - 1); k++) {
-                real[k] = drawnDFT[k].re;
-                imag[k] = drawnDFT[k].im;
-            }
-        } else {
-            const w0 = (2 * Math.PI) / p.T0;
-            for (let k = 1; k <= maxH; k++) {
-                real[k] = calculateSinglePulseCTFT(k * w0, p.A, p.tau, p.shape, p.wc) / p.T0;
-                imag[k] = 0.0;
-            }
+        const w0 = (2 * Math.PI) / p.T0;
+        for (let k = 1; k <= maxH; k++) {
+            real[k] = calculateSinglePulseCTFT(k * w0, p.A, p.tau, p.shape, p.wc) / p.T0;
+            imag[k] = 0.0;
         }
 
         const wave = ctx.createPeriodicWave(real, imag);
@@ -441,11 +220,10 @@ function playAudioPreview(kind) {
         osc.start(now);
         osc.stop(now + 1.1);
     } else {
-        // Play the K unequal-gap non-periodic pulses as distinct percussive transient clicks!
         const centers = getNonPeriodicCenters(p.K, p.d1, p.d2, p.d3);
         const tMin = centers[0];
         centers.forEach(c => {
-            const offsetSec = (c - tMin) * 0.14; // compressed to crisp rhythmic spacing
+            const offsetSec = (c - tMin) * 0.14;
             const dur = Math.max(0.03, p.tau * 0.045);
             const len = Math.floor(ctx.sampleRate * dur);
             const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -453,7 +231,6 @@ function playAudioPreview(kind) {
             for (let i = 0; i < len; i++) {
                 const u = (i / len) - 0.5;
                 const env = evaluateSinglePulse(u * p.tau, p.A, p.tau, p.shape, p.wc);
-                // Broadband transient modulated with crisp click texture
                 data[i] = env * (0.55 * Math.sin(2 * Math.PI * 520 * (i / ctx.sampleRate)) + 0.45 * (Math.random() * 2 - 1));
             }
             const src = ctx.createBufferSource();
@@ -462,10 +239,4 @@ function playAudioPreview(kind) {
             src.start(now + offsetSec);
         });
     }
-}
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initDrawPadEvents);
-} else {
-    initDrawPadEvents();
 }

@@ -3,15 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SpectraPulse 3D | Proof-Grade Fourier & Signal Intelligence Suite</title>
+    <title>SpectraPulse 3D | Periodic (CTFS) vs. Non-Periodic (CTFT) Visualizer</title>
 
     <!-- Three.js r128 and OrbitControls -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-    <!-- External Stylesheets -->
+    <!-- External Stylesheet -->
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="verification.css">
 </head>
 <body>
 
@@ -20,7 +19,7 @@
         <div class="header-row">
             <div>
                 <h2>SpectraPulse 3D</h2>
-                <div class="subtitle">Proof-Grade CTFS vs. CTFT &amp; Live Diagnostics</div>
+                <div class="subtitle">Periodic (CTFS) vs. Non-Periodic (CTFT)</div>
             </div>
             <button id="themeBtn" class="icon-btn" onclick="toggleTheme()" title="Switch Light/Dark Theme for Projector">
                 ☀️ Light
@@ -37,7 +36,7 @@
 
         <!-- 3D Analysis Mode & Color Theme -->
         <div class="control-group">
-            <span class="section-title">3D Analysis &amp; Intelligence Mode</span>
+            <span class="section-title">3D Analysis Mode</span>
             <select id="viewMode" onchange="onModeChange()">
                 <optgroup label="Core Fourier Theory (Modes 1–5)">
                     <option value="standard">Mode 1: 3D Time-Frequency Decomposition</option>
@@ -46,10 +45,8 @@
                     <option value="phasor">Mode 4: 3D Complex Phase Helix (Phase &amp; Shift)</option>
                     <option value="energy">Mode 5: Energy Density |X(jω)|² vs Power |ck|²</option>
                 </optgroup>
-                <optgroup label="Real-World Signal Intelligence (Modes 6–8)">
+                <optgroup label="Live Real-Time Audio Demo (Mode 6)">
                     <option value="live_mic">Mode 6: 🎙️ Live Mic 3D FFT &amp; Classifier</option>
-                    <option value="fault_lab">Mode 7: 🏥⚙️ ECG Arrhythmia &amp; Motor Fault Lab</option>
-                    <option value="draw_epicycle">Mode 8: ✏️ Draw-Any-Wave + 3D Epicycles</option>
                 </optgroup>
             </select>
 
@@ -77,42 +74,6 @@
             </div>
         </div>
 
-        <!-- Mode 7 Contextual Controls: ECG & Motor Fault Diagnostics -->
-        <div class="control-group lab-panel" id="fault_controls" style="display: none;">
-            <span class="section-title" style="color:#ff5630;">🏥⚙️ Real-World Anomaly Diagnostics</span>
-            <select id="faultDomain" onchange="updatePlot()">
-                <option value="ecg">Biomedical: ECG Heartbeat (Sinus vs. Arrhythmia)</option>
-                <option value="motor">Industrial: Rotating Motor (Healthy vs. Bearing Crack)</option>
-            </select>
-            <label class="chk-label" style="margin-top:6px;">
-                <input type="checkbox" id="injectFault" checked onchange="updatePlot()"> ⚡ Inject Non-Periodic Fault / Anomaly
-            </label>
-            <label><span>Fault Severity:</span><span id="fault_sev_val" class="val-red">0.85</span></label>
-            <input type="range" id="fault_sev_slider" min="0.2" max="1.5" step="0.05" value="0.85" oninput="updatePlot()">
-            <div class="mini-hint" id="fault_diag_hint">
-                Detects continuous red inter-harmonic fault energy leaking between healthy periodic spikes.
-            </div>
-        </div>
-
-        <!-- Mode 8 Contextual Controls: Draw-Any-Wave & Audio Synth -->
-        <div class="control-group lab-panel" id="draw_controls" style="display: none;">
-            <span class="section-title" style="color:#ffbe0b;">✏️ Judge Interactive Draw &amp; Epicycles</span>
-            <canvas id="drawPad" width="312" height="92" class="draw-pad"></canvas>
-            <div class="btn-row" style="margin-top:5px;">
-                <button onclick="loadDrawPreset('square')">Square</button>
-                <button onclick="loadDrawPreset('saw')">Sawtooth</button>
-                <button onclick="loadDrawPreset('ecg')">ECG</button>
-                <button onclick="loadDrawPreset('burst')">Burst</button>
-            </div>
-            <div class="tool-row2" style="margin-top:5px;">
-                <button onclick="playAudioPreview('periodic')">🔊 Hear Periodic</button>
-                <button onclick="playAudioPreview('nonperiodic')">🔊 Hear Pulse</button>
-            </div>
-            <div class="mini-hint">
-                Draw directly on the pad above — 3D spinning Fourier Epicycles trace your wave live!
-            </div>
-        </div>
-
         <!-- Core Waveform Selector (Modes 1–5) -->
         <div class="control-group" id="core_shape_group">
             <span class="section-title">Signal Waveform Shape</span>
@@ -136,17 +97,17 @@
 
             <div id="gap1_group">
                 <label><span>Gap 1 (Wave 1 ↔ 2, d1):</span><span id="d1_val" class="val-red">1.5 s</span></label>
-                <input type="range" id="d1_slider" min="1.1" max="3.8" step="0.1" value="1.5" oninput="updatePlot()">
+                <input type="range" id="d1_slider" min="1.1" max="3.8" step="0.05" value="1.5" oninput="updatePlot()">
             </div>
 
             <div id="gap2_group">
                 <label><span>Gap 2 (Wave 2 ↔ 3, d2):</span><span id="d2_val" class="val-red">2.6 s</span></label>
-                <input type="range" id="d2_slider" min="1.1" max="4.2" step="0.1" value="2.6" oninput="updatePlot()">
+                <input type="range" id="d2_slider" min="1.1" max="4.2" step="0.05" value="2.6" oninput="updatePlot()">
             </div>
 
             <div id="gap3_group">
                 <label><span>Gap 3 (Wave 3 ↔ 4, d3):</span><span id="d3_val" class="val-red">3.9 s</span></label>
-                <input type="range" id="d3_slider" min="1.1" max="4.4" step="0.1" value="3.9" oninput="updatePlot()">
+                <input type="range" id="d3_slider" min="1.1" max="4.4" step="0.02" value="3.9" oninput="updatePlot()">
             </div>
 
             <div class="mini-hint" id="gap_status_hint">
@@ -160,8 +121,8 @@
             <label><span>Amplitude (A):</span><span id="A_val" class="val-badge">1.0</span></label>
             <input type="range" id="A_slider" min="0.5" max="2.0" step="0.1" value="1.0" oninput="updatePlot()">
 
-            <label><span>Periodic Spacing (T0):</span><span id="T0_val" class="val-badge">4.0 s</span></label>
-            <input type="range" id="T0_slider" min="2.0" max="12.0" step="0.2" value="4.0" oninput="updatePlot()">
+            <label><span>Periodic Spacing (T0):</span><span id="T0_val" class="val-badge">4.00 s</span></label>
+            <input type="range" id="T0_slider" min="2.0" max="16.0" step="0.02" value="4.0" oninput="updatePlot()">
 
             <label><span>Pulse Width (τ):</span><span id="tau_val" class="val-badge">0.8 s</span></label>
             <input type="range" id="tau_slider" min="0.3" max="2.0" step="0.1" value="0.8" oninput="updatePlot()">
@@ -260,7 +221,6 @@
                 <div id="parseval_bar" class="progress-bar-fill" style="width: 95%;"></div>
             </div>
         </div>
-        <!-- Proof Lab card is automatically mounted right here by verification.js -->
     </div>
 
     <!-- Right 3D Viewport -->
@@ -279,19 +239,19 @@
             <span id="harmonicBannerText">Inspecting Harmonic k = 1</span>
         </div>
 
-        <!-- 7-Step National-Level Guided Presentation Stepper (Bottom-Left) -->
+        <!-- Clean 5-Step PBL Guided Presentation Stepper (Bottom-Left) -->
         <div class="viva-card" id="vivaCard">
             <div class="viva-header">
-                <span id="vivaStepTag" class="viva-tag">Presentation Guide • Step 1 / 7</span>
+                <span id="vivaStepTag" class="viva-tag">Presentation Guide • Step 1 / 5</span>
                 <div class="viva-nav">
                     <button onclick="stepViva(-1)" class="small-btn">◀ Prev</button>
                     <button onclick="stepViva(1)" class="small-btn">Next ▶</button>
                     <button onclick="toggleVivaCard()" class="small-btn" title="Minimize">✕</button>
                 </div>
             </div>
-            <div id="vivaTitle" class="viva-title">1. Time &amp; Frequency Overview: 4 Unequal Waves vs. Periodic Train</div>
+            <div id="vivaTitle" class="viva-title">1. Overview: 4 Unequal Non-Periodic Waves vs. Periodic Train</div>
             <div id="vivaText" class="viva-text">
-                The fiery red glowing curve is the continuous CTFT magnitude envelope of 4 unequal-gap pulses (d1=1.5s, d2=2.6s, d3=3.9s), while electric cyan discrete pillars represent the periodic CTFS harmonics.
+                The fiery red glowing curve is the continuous CTFT magnitude envelope of 4 unequal-gap gold pulses (d1=1.5s, d2=2.6s, d3=3.9s), while electric cyan discrete pillars represent the periodic CTFS harmonics.
             </div>
         </div>
         <button id="showVivaBtn" class="viva-restore-btn" style="display:none;" onclick="toggleVivaCard()">
@@ -301,7 +261,7 @@
         <!-- Theory & Viva Explanation Sheet Modal -->
         <div id="theoryModal" class="theory-modal" style="display: none;">
             <div class="modal-header">
-                <strong>📖 Signals &amp; Systems Theory &amp; Proof Reference</strong>
+                <strong>📖 Signals &amp; Systems Theory Reference (CTFS vs. CTFT)</strong>
                 <button onclick="toggleTheoryModal()" class="close-btn">✕ Close</button>
             </div>
             <div class="theory-content">
@@ -311,7 +271,7 @@
                     <li><strong>Multi-Pulse Non-Periodic Signal x_np(t):</strong> Consists of 3–4 finite waves separated by <em>unequal gaps (d1 ≠ d2 ≠ d3)</em>. Because it is time-limited and irregular, it produces a <strong>Continuous Spectrum X_np(jω) (CTFT)</strong> across all frequencies.</li>
                 </ul>
 
-                <h4>2. Exact Analytical &amp; Proof-Grade Equations</h4>
+                <h4>2. Exact Analytical Equations</h4>
                 <p class="math-block">
                     Periodic CTFS:     ck = (1 / T0) · P(j·kω0)    ⇒   T0 · ck = P(jω)|_(ω = kω0)<br>
                     Non-Periodic CTFT: X_np(jω) = P(jω) · Σ_(m=1..K) e^(-jω·τ_m)<br>
@@ -319,11 +279,11 @@
                     Periodicity Index: PI = (1 − SFM) × 100%
                 </p>
 
-                <h4>3. Real-World Engineering Applications (Modes 6–8)</h4>
+                <h4>3. Key Demonstrations for PBL Evaluation</h4>
                 <ul>
-                    <li><strong>Live Audio Classifier (Mode 6):</strong> Hum a steady note (high Periodicity Index, discrete CTFS peaks) vs. clap once (low Periodicity Index, continuous CTFT broadband burst).</li>
-                    <li><strong>Biomedical ECG &amp; Motor Fault Detection (Mode 7):</strong> Healthy rhythms lock energy into discrete harmonics; arrhythmias and bearing cracks inject continuous non-periodic inter-harmonic energy.</li>
-                    <li><strong>Proof Lab Verification:</strong> Scroll to the bottom of the sidebar and click <strong>Run proof suite</strong> to verify all 7 analytical transforms against direct breakpoint-aware Simpson numerical integration in real time!</li>
+                    <li><strong>Sweep T0 → ∞:</strong> As period T0 increases smoothly, harmonic spacing ω0 = 2π/T0 shrinks to zero and the discrete cyan pillars physically converge into the continuous CTFT envelope.</li>
+                    <li><strong>Frequency-Band Comparator (Mode 2):</strong> Shows that periodic power exists strictly at discrete lines inside [ω_min, ω_max], whereas non-periodic energy fills the entire band continuously.</li>
+                    <li><strong>Live Mic Classifier (Mode 6):</strong> Hum a steady note (high Periodicity Index, discrete CTFS peaks) vs. clap once (low Periodicity Index, continuous CTFT broadband burst).</li>
                 </ul>
             </div>
         </div>
@@ -365,6 +325,5 @@
     <script src="signals_math.js"></script>
     <script src="live_lab.js"></script>
     <script src="app_3d.js"></script>
-    <script src="verification.js"></script>
 </body>
 </html>

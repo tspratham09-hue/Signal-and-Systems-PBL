@@ -1,41 +1,25 @@
-# SpectraPulse 3D — Proof-Grade Fourier & Real-Time Signal Intelligence Suite
+# SpectraPulse 3D — Periodic (CTFS) vs. Non-Periodic (CTFT) Visualizer
 
-**Live Interactive Application:** [https://tspratham09-hue.github.io/Periodic-and-Non-Periodic-Simulation/](https://tspratham09-hue.github.io/Periodic-and-Non-Periodic-Simulation/)
+**Live Interactive Simulation:** [https://tspratham09-hue.github.io/Periodic-and-Non-Periodic-Simulation/](https://tspratham09-hue.github.io/Periodic-and-Non-Periodic-Simulation/)
 
 ## Project Overview
-**SpectraPulse 3D** bridges rigorous **Continuous-Time Fourier Series (CTFS)** and **Continuous-Time Fourier Transform (CTFT)** mathematics with real-time engineering diagnostics inside an interactive 3D WebGL environment.
+This interactive 3D engineering tool investigates **how periodic and non-periodic continuous-time signals behave and vary in the frequency domain** using **Continuous-Time Fourier Series (CTFS)** and **Continuous-Time Fourier Transform (CTFT)** concepts.
 
-* **Proof-Grade Mathematical Verification (`Proof Lab`):** Every waveform is defined ideally without truncation or artificial smoothing, and independently verified in the browser using breakpoint-aware composite Simpson integration across **CTFT accuracy**, **Parseval's Theorem**, and **exact closed-form Energy**.
-* **Multi-Pulse Unequal-Gap Non-Periodic Analysis ($K = 1\text{–}4$):** Compares a uniform periodic signal ($T_0$) against 3–4 non-periodic pulses separated by unequal distances ($d_1 \neq d_2 \neq d_3$):
+* **Periodic Signals ($\tilde{x}(t) = \tilde{x}(t + T_0)$):** Repeat continuously at a uniform period $T_0$, concentrating all average power into **discrete harmonic lines** at $\omega = k\omega_0 = k\frac{2\pi}{T_0}$.
+* **Multi-Pulse Non-Periodic Signals ($x_{\text{np}}(t)$):** Consist of $K = 3$ or $4$ finite waves separated by **unequal, irregular gaps ($d_1 \neq d_2 \neq d_3$)**. Their exact Continuous-Time Fourier Transform is:
   $$X_{\text{np}}(j\omega) = P(j\omega)\sum_{m=1}^{K} e^{-j\omega(\tau_m + t_0)}$$
-* **Wiener Spectral Flatness (Periodicity Index):** Quantifies how periodic or non-periodic any signal is in real time:
-  $$\text{SFM} = \frac{\exp\left(\text{mean}(\ln |X|^2)\right)}{\text{mean}(|X|^2)}, \qquad \text{Periodicity Index} = (1 - \text{SFM}) \times 100\%$$
-
----
-
-## 8 Interactive Analysis & Intelligence Modes
-
-| Mode | Engineering Capability |
-| :--- | :--- |
-| **Mode 1** | 3D Time-Frequency Decomposition (4 unequal-gap pulses vs. periodic CTFS harmonics) |
-| **Mode 2** | Particular Frequency-Band Comparator ($[\omega_{\min}, \omega_{\max}]$ power vs. energy) |
-| **Mode 3** | 3D Period Convergence Waterfall ($T_0 \to \infty$ merging CTFS into CTFT) |
-| **Mode 4** | 3D Complex Phase Helix ($X(j\omega)e^{-j\omega t_0}$ time-shift visualization) |
-| **Mode 5** | Energy Spectral Density $|X_{\text{np}}(j\omega)|^2$ vs. Periodic Power Spectrum $|c_k|^2$ |
-| **Mode 6** | **Live Microphone 3D FFT & Real-Time Periodicity Classifier** (+ instant Demo Tone/Clap) |
-| **Mode 7** | **Biomedical ECG Arrhythmia & Industrial Motor Bearing Crack Fault Lab** |
-| **Mode 8** | **Interactive Judge Sandbox:** Draw any wave, watch 3D spinning Fourier Epicycles, and hear synthesized CTFS vs. CTFT audio |
+  producing a **continuous rippled spectrum** that varies smoothly across every frequency.
+* **Wiener Spectral Periodicity Index:** Quantifies periodicity live from spectral flatness ($\text{SFM}$).
+* **Ultra-Smooth 60 FPS $T_0 \to \infty$ Convergence:** Uses GPU `InstancedMesh` pillar batching, cached label textures, and split static/dynamic scene groups so sweeping $T_0 \to \infty$ glides smoothly with zero lag.
 
 ---
 
 ## Repository File Structure
 
-| File Name | Role |
+| File Name | Description |
 | :--- | :--- |
-| `index.html` | Main application shell, HUD, 7-step guided viva card, and controls |
-| `style.css` | Obsidian laser-neon & projector light-mode stylesheet |
-| `verification.css` | Proof Lab card styling |
-| `signals_math.js` | Proof-grade CTFS/CTFT engine, breakpoint Simpson integration, Wiener SFM, and DFT |
-| `live_lab.js` | Live Web Audio microphone FFT, ECG/motor fault generators, draw pad, and audio synth |
-| `app_3d.js` | Clean reflection-free laser-neon Three.js 3D renderer (Modes 1–8) and 2D scope |
-| `verification.js` | Automated 7-waveform Proof Lab suite and CSV proof report exporter |
+| `index.html` | Clean PBL layout, 6 interactive modes, 5-step guided viva card, and controls |
+| `style.css` | Deep obsidian laser-neon & projector light-mode stylesheet |
+| `signals_math.js` | Exact CTFS/CTFT math engine, cached energy/band calculations, and Wiener SFM |
+| `live_lab.js` | Live Web Audio microphone 3D FFT classifier (Mode 6) and CTFS/CTFT audio synth |
+| `app_3d.js` | High-performance 60 FPS Three.js 3D renderer with `InstancedMesh` batching & 2D scope |

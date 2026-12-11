@@ -1,0 +1,456 @@
+/* =========================================================================
+   polish.css · SpectraPulse 3D visual upgrade
+   Load after style.css. It only overrides values, so every class the
+   JavaScript builds still works. Design: a lab instrument. Graphite panels,
+   phosphor-cyan for the periodic (CTFS) signal, amber for band markers and
+   formulas, signal red for the continuous (CTFT) spectrum.
+   ========================================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+    --bg-main: #05080f;
+    --bg-sidebar: #0a1120;
+    --bg-card: #0e1729;
+    --bg-overlay: rgba(9, 15, 28, 0.92);
+    --border-col: #1c2a42;
+    --text-main: #e6edf7;
+    --text-muted: #7d8ca3;
+    --accent: #5ef2ff;          /* phosphor cyan: periodic CTFS */
+    --badge: #9af7ff;
+    --amber: #ffb547;           /* band markers, formulas */
+    --signal: #ff5a3c;          /* continuous CTFT */
+    --font-ui: 'IBM Plex Sans', 'Segoe UI', Arial, sans-serif;
+    --font-mono: 'IBM Plex Mono', Consolas, monospace;
+    --radius-panel: 8px;
+    --radius-ctl: 6px;
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+body.light-mode {
+    --bg-main: #eef2f7;
+    --bg-sidebar: #ffffff;
+    --bg-card: #f7f9fc;
+    --bg-overlay: rgba(255, 255, 255, 0.96);
+    --border-col: #d5deea;
+    --text-main: #0f172a;
+    --text-muted: #5b6b82;
+    --accent: #0369a1;
+    --badge: #075985;
+    --amber: #b45309;
+    --signal: #dc2626;
+}
+
+body {
+    font-family: var(--font-ui);
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ----- Sidebar and faceplate ----- */
+.sidebar {
+    width: 360px;
+    padding: 14px 16px;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-col);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-col) transparent;
+}
+
+.sidebar::-webkit-scrollbar { width: 6px; }
+.sidebar::-webkit-scrollbar-thumb { background: var(--border-col); border-radius: 3px; }
+
+.header-row {
+    position: relative;
+    border-bottom: none;
+    padding-bottom: 12px;
+    margin-bottom: 2px;
+}
+
+/* One memorable element: a phosphor trace under the title */
+.header-row::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), rgba(94, 242, 255, 0) 75%);
+}
+
+h2 {
+    font-family: var(--font-ui);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text-main);
+}
+
+.subtitle {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-top: 3px;
+}
+
+/* ----- Panels ----- */
+.control-group {
+    background: var(--bg-card);
+    border: 1px solid var(--border-col);
+    border-radius: var(--radius-panel);
+    padding: 11px 12px;
+}
+
+.highlight-group { border-color: rgba(255, 90, 60, 0.45); }
+.lab-panel { border-color: rgba(94, 242, 255, 0.40); }
+
+.section-title {
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--accent);
+    margin-bottom: 7px;
+}
+
+label {
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-main);
+    margin-top: 6px;
+}
+
+.val-badge,
+.val-red,
+.val-gold {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.val-badge { color: var(--badge); }
+.val-red { color: var(--signal); }
+.val-gold { color: var(--amber); }
+
+.mini-hint {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+
+/* ----- Sliders ----- */
+input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    height: 18px;
+    margin: 4px 0 6px;
+    accent-color: var(--accent);
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border-col);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg-sidebar);
+    box-shadow: 0 0 0 1px var(--accent), 0 0 10px rgba(94, 242, 255, 0.35);
+}
+
+input[type="range"]::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border-col);
+}
+
+input[type="range"]::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg-sidebar);
+}
+
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px rgba(94, 242, 255, 0.45);
+}
+
+/* ----- Selects ----- */
+select {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    padding: 7px 30px 7px 10px;
+    background-color: var(--bg-main);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237d8ca3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+    border: 1px solid var(--border-col);
+    border-radius: var(--radius-ctl);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    color: var(--text-main);
+}
+
+select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* ----- Buttons ----- */
+button {
+    font-family: var(--font-ui);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 6px 6px;
+    background: var(--bg-main);
+    color: var(--text-main);
+    border: 1px solid var(--border-col);
+    border-radius: var(--radius-ctl);
+    transition: border-color 0.2s var(--ease), background-color 0.2s var(--ease);
+}
+
+button:hover {
+    background: rgba(94, 242, 255, 0.08);
+    border-color: var(--accent);
+    color: var(--text-main);
+}
+
+button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+button.active-btn {
+    background: rgba(94, 242, 255, 0.16);
+    border-color: var(--accent);
+    color: var(--text-main);
+}
+
+button.mic-live-btn {
+    background: rgba(255, 90, 60, 0.18);
+    border-color: var(--signal);
+    color: var(--text-main);
+}
+
+.checkbox-group {
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.checkbox-group input,
+.chk-label input {
+    accent-color: var(--accent);
+    margin-right: 7px;
+}
+
+.chk-label { font-weight: 400; color: var(--text-main); }
+
+/* ----- Result cards ----- */
+.results-box {
+    background: var(--bg-main);
+    border: 1px solid var(--border-col);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-ctl);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 1.75;
+}
+
+.results-box strong {
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.entropy-box { border-left-color: #34d399; }
+.band-box { border-left-color: var(--amber); }
+
+.progress-bar-bg {
+    height: 5px;
+    background: var(--border-col);
+}
+
+.formula-text {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--amber);
+    background: var(--bg-main);
+    border: 1px solid var(--border-col);
+    border-radius: var(--radius-ctl);
+}
+
+/* ----- Viewport overlays ----- */
+.hud-bar {
+    background: rgba(5, 8, 15, 0.74);
+    border: 1px solid var(--border-col);
+    border-radius: 999px;
+    padding: 6px 14px;
+    backdrop-filter: blur(10px);
+}
+
+body.light-mode .hud-bar {
+    background: rgba(255, 255, 255, 0.94);
+}
+
+.hud-pill {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    border-radius: 4px;
+}
+
+.hud-text {
+    font-family: var(--font-mono);
+    font-size: 11px;
+}
+
+.legend-box {
+    background: rgba(5, 8, 15, 0.8);
+    border: 1px solid var(--border-col);
+    border-radius: var(--radius-panel);
+    box-shadow: none;
+    font-family: var(--font-ui);
+}
+
+body.light-mode .legend-box {
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: none;
+}
+
+.legend-row {
+    font-family: var(--font-ui);
+    font-style: normal;
+    font-size: 12px;
+}
+
+.harmonic-banner {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    border-radius: var(--radius-ctl);
+    border-color: var(--amber);
+}
+
+.viva-card {
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-col);
+    border-left: 2px solid var(--accent);
+    border-radius: var(--radius-panel);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.viva-tag {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-muted);
+}
+
+.viva-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    color: var(--text-main);
+    margin-bottom: 5px;
+}
+
+.viva-text {
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.scope-panel {
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-col);
+    border-radius: var(--radius-panel);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+.scope-header {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+#scopeCanvas {
+    border-color: var(--border-col);
+    border-radius: var(--radius-ctl);
+}
+
+/* ----- Modals ----- */
+.table-modal,
+.theory-modal {
+    background: var(--bg-overlay);
+    border: 1px solid var(--border-col);
+    border-radius: var(--radius-panel);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(12px);
+}
+
+.modal-header {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.theory-content {
+    font-size: 12.5px;
+    line-height: 1.65;
+}
+
+.theory-content h4 {
+    font-size: 13px;
+    color: var(--accent);
+}
+
+.math-block {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.7;
+    border-left-color: var(--amber);
+    border-radius: var(--radius-ctl);
+}
+
+table {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+}
+
+th {
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+}
+
+/* ----- Accessibility and motion ----- */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
+    }
+}

@@ -9,8 +9,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
-    <!-- External Stylesheet -->
+    <!-- External Stylesheets -->
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="polish.css">
 </head>
 <body>
 
@@ -60,7 +61,7 @@
 
         <!-- Mode 6 Contextual Controls: Live Mic & Audio Classifier -->
         <div class="control-group lab-panel" id="mic_controls" style="display: none;">
-            <span class="section-title" style="color:#00e5ff;">🎙️ Live Microphone &amp; Audio Classifier</span>
+            <span class="section-title" style="color:var(--accent, #00e5ff);">🎙️ Live Microphone &amp; Audio Classifier</span>
             <div class="tool-row2">
                 <button id="btn_mic_toggle" onclick="toggleLiveMic()">🎙️ Start Mic</button>
                 <button onclick="triggerSyntheticDemo('tone')">🎵 Demo Tone</button>
@@ -91,7 +92,7 @@
 
         <!-- Non-Periodic Multi-Pulse (3–4 Waves with Unequal Distances) -->
         <div class="control-group highlight-group" id="core_gap_group">
-            <span class="section-title" style="color:#ff4526;">Non-Periodic Signal (3–4 Unequal-Gap Waves)</span>
+            <span class="section-title" style="color:var(--signal, #ff4526);">Non-Periodic Signal (3–4 Unequal-Gap Waves)</span>
             <label><span>Non-Periodic Pulses (K):</span><span id="K_val" class="val-red">4 Pulses</span></label>
             <input type="range" id="K_slider" min="1" max="4" step="1" value="4" oninput="updatePlot()">
 
@@ -144,7 +145,7 @@
 
         <!-- Particular Frequency Band Selector -->
         <div class="control-group" id="band_controls_group">
-            <span class="section-title" style="color:#ffbe0b;">Target Frequency Band [ω_min, ω_max]</span>
+            <span class="section-title" style="color:var(--amber, #ffbe0b);">Target Frequency Band [ω_min, ω_max]</span>
             <label><span>Band Start (ω_min):</span><span id="wmin_val" class="val-gold">2.0 rad/s</span></label>
             <input type="range" id="wmin_slider" min="-14.0" max="14.0" step="0.5" value="2.0" oninput="updatePlot()">
 

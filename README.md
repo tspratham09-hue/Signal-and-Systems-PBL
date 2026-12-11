@@ -1,6 +1,6 @@
 # SpectraPulse 3D — Periodic (CTFS) vs. Non-Periodic (CTFT) Visualizer
 
-**Live Interactive Simulation:** [https://tspratham09-hue.github.io/Periodic-and-Non-Periodic-Simulation/](https://tspratham09-hue.github.io/Periodic-and-Non-Periodic-Simulation/)
+**Live Interactive Simulation:** [https://tspratham09-hue.github.io/Testing-for-SS-PBL/](https://tspratham09-hue.github.io/Testing-for-SS-PBL/)
 
 ## Project Overview
 This interactive 3D engineering tool investigates **how periodic and non-periodic continuous-time signals behave and vary in the frequency domain** using **Continuous-Time Fourier Series (CTFS)** and **Continuous-Time Fourier Transform (CTFT)** concepts.
@@ -10,7 +10,7 @@ This interactive 3D engineering tool investigates **how periodic and non-periodi
   $$X_{\text{np}}(j\omega) = P(j\omega)\sum_{m=1}^{K} e^{-j\omega(\tau_m + t_0)}$$
   producing a **continuous rippled spectrum** that varies smoothly across every frequency.
 * **Wiener Spectral Periodicity Index:** Quantifies periodicity live from spectral flatness ($\text{SFM}$).
-* **Ultra-Smooth 60 FPS $T_0 \to \infty$ Convergence:** Uses GPU `InstancedMesh` pillar batching, cached label textures, and split static/dynamic scene groups so sweeping $T_0 \to \infty$ glides smoothly with zero lag.
+* **Ultra-Smooth 60 FPS $T_0 \to \infty$ Convergence:** Uses GPU `InstancedMesh` pillar batching, cached label textures, and cleanly isolated static/dynamic scene groups so sweeping $T_0 \to \infty$ glides smoothly with zero lag.
 
 ---
 
@@ -19,7 +19,8 @@ This interactive 3D engineering tool investigates **how periodic and non-periodi
 | File Name | Description |
 | :--- | :--- |
 | `index.html` | Clean PBL layout, 6 interactive modes, 5-step guided viva card, and controls |
-| `style.css` | Deep obsidian laser-neon & projector light-mode stylesheet |
+| `style.css` | Base layout, responsive grid, and obsidian/projector light-mode structure |
+| `polish.css` | Lab-instrument visual polish (IBM Plex typography, phosphor-cyan sliders, refined cards & accessibility) |
 | `signals_math.js` | Exact CTFS/CTFT math engine, cached energy/band calculations, and Wiener SFM |
 | `live_lab.js` | Live Web Audio microphone 3D FFT classifier (Mode 6) and CTFS/CTFT audio synth |
 | `app_3d.js` | High-performance 60 FPS Three.js 3D renderer with `InstancedMesh` batching & 2D scope |

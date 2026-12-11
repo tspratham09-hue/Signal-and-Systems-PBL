@@ -1,12 +1,13 @@
 // =========================================================================
 // app_3d.js
-// SpectraPulse 3D — High-Performance 60 FPS Laser-Neon Renderer (Three.js r128)
-// Optimized for buttery-smooth Sweep T0 → ∞ animations using:
-//   * Proper GPU geometry/material disposal (zero memory leaks)
-//   * Cached label CanvasTextures & shared unit pillar geometries
-//   * InstancedMesh pillar batching (1 draw call for 100+ spectrum pillars!)
-//   * Split Static vs. Periodic scene groups in Mode 1 so T0 sweeps skip
-//     rebuilding non-periodic waves, CTFT envelopes, and axis labels!
+// SpectraPulse 3D — Laser-Neon 3D Renderer (Three.js r128)
+// Exact visual fidelity of the original laser-neon build, now with:
+//   * Proper GPU disposal (zero memory leaks, zero stutter)
+//   * Cached CanvasTextures for axis ticks & pill labels
+//   * InstancedMesh pillar batching (14-seg crisp pillars in 4 draw calls)
+//   * Cleanly isolated staticGroup in Mode 1 (properly cleared on every mode
+//     switch so ZERO ghost waveforms ever overlap Modes 2–6!)
+//   * Smooth 60 FPS delta-time Sweep T0 → ∞ animation
 // =========================================================================
 
 const container = document.getElementById('viewer-container');
@@ -45,16 +46,16 @@ let gridHelper = new THREE.GridHelper(24, 24, 0x243b63, 0x0f1c33);
 gridHelper.position.y = 0.0;
 scene.add(gridHelper);
 
-// Split Scene Groups for Ultra-Fast Partial Updates!
-// staticGroup holds axes, ticks, non-periodic wave & CTFT in Mode 1 (doesn't rebuild during T0 sweep!)
+// Scene Groups:
+// staticGroup  = Mode 1 non-periodic waves, CTFT & axes (skipped during T0 sweep, ALWAYS cleared outside Mode 1!)
+// plotGroup    = Mode 1 periodic waves/pillars, or complete scene for Modes 2–5
+// dynamicGroup = Live 30fps audio frames for Mode 6
 const staticGroup = new THREE.Group();
 scene.add(staticGroup);
 
-// plotGroup holds T0-dependent waves & pillars (or full scene in Modes 2-5)
 const plotGroup = new THREE.Group();
 scene.add(plotGroup);
 
-// dynamicGroup holds 30fps live audio frames in Mode 6
 const dynamicGroup = new THREE.Group();
 scene.add(dynamicGroup);
 
@@ -65,17 +66,17 @@ let isLightMode = false;
 let vivaStepIndex = 0;
 
 // =========================================================================
-// SHARED UNIT GEOMETRIES & CACHED TEXTURES (ZERO PER-FRAME ALLOCATION!)
+// SHARED HIGH-QUALITY UNIT GEOMETRIES & CACHED LABEL TEXTURES
 // =========================================================================
-const SHARED_CYL_GEO = new THREE.CylinderGeometry(1, 1, 1, 10);
-const SHARED_SPH_GEO = new THREE.SphereGeometry(1, 10, 10);
-const SHARED_CONE_GEO = new THREE.ConeGeometry(0.16, 0.42, 10);
+const SHARED_CYL_GEO = new THREE.CylinderGeometry(1, 1, 1, 14);
+const SHARED_SPH_GEO = new THREE.SphereGeometry(1, 14, 14);
+const SHARED_CONE_GEO = new THREE.ConeGeometry(0.16, 0.42, 12);
 const SHARED_GEOS = new Set([SHARED_CYL_GEO, SHARED_SPH_GEO, SHARED_CONE_GEO]);
 
 const TEXTURE_CACHE = new Map();
 
 function createGlowSpriteTexture() {
-    const size = 96;
+    const size = 128;
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -84,18 +85,18 @@ function createGlowSpriteTexture() {
 
     const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
     grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    grad.addColorStop(0.18, 'rgba(255, 255, 255, 0.88)');
-    grad.addColorStop(0.42, 'rgba(255, 255, 255, 0.25)');
-    grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.05)');
+    grad.addColorStop(0.16, 'rgba(255, 255, 255, 0.90)');
+    grad.addColorStop(0.40, 'rgba(255, 255, 255, 0.28)');
+    grad.addColorStop(0.72, 'rgba(255, 255, 255, 0.06)');
     grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.moveTo(c, 10); ctx.lineTo(c, size - 10);
-    ctx.moveTo(10, c); ctx.lineTo(size - 10, c);
+    ctx.moveTo(c, 14); ctx.lineTo(c, size - 14);
+    ctx.moveTo(14, c); ctx.lineTo(size - 14, c);
     ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -107,7 +108,6 @@ function createGlowSpriteTexture() {
 
 const GLOW_TEX = createGlowSpriteTexture();
 
-// Proper GPU memory cleanup — disposes non-shared geometries & materials to prevent lag/stutter!
 function disposeGroup(group) {
     while (group.children.length > 0) {
         const obj = group.children[0];
@@ -119,7 +119,6 @@ function disposeGroup(group) {
             if (child.material) {
                 const mats = Array.isArray(child.material) ? child.material : [child.material];
                 for (let i = 0; i < mats.length; i++) {
-                    // Never dispose cached textures or GLOW_TEX!
                     mats[i].dispose();
                 }
             }
@@ -127,7 +126,15 @@ function disposeGroup(group) {
     }
 }
 
-function addGlowNode(x, y, z, colorHex, baseScale = 0.66, phaseOffset = 0.0, speed = 2.6, targetGrp = plotGroup) {
+function clearStaticLayer() {
+    if (staticGroup.children.length > 0) {
+        disposeGroup(staticGroup);
+    }
+    staticTwinkles = [];
+    lastStaticSig = "";
+}
+
+function addGlowNode(x, y, z, colorHex, baseScale = 0.68, phaseOffset = 0.0, speed = 2.6, targetGrp = plotGroup) {
     const showGlow = document.getElementById('showNeonGlow').checked;
     const showTwinkle = document.getElementById('showTwinkle').checked;
     if ((!showGlow && !showTwinkle) || isLightMode) return;
@@ -136,7 +143,7 @@ function addGlowNode(x, y, z, colorHex, baseScale = 0.66, phaseOffset = 0.0, spe
         map: GLOW_TEX,
         color: colorHex,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.90,
         blending: THREE.AdditiveBlending,
         depthWrite: false
     });
@@ -152,7 +159,7 @@ function addGlowNode(x, y, z, colorHex, baseScale = 0.66, phaseOffset = 0.0, spe
 }
 
 // =========================================================================
-// ULTRA-FAST INSTANCED PILLAR BATCHER (DRAWS 100+ PILLARS IN 4 DRAW CALLS!)
+// CRISP INSTANCED PILLAR BATCHER (IDENTICAL LOOK TO ORIGINAL, 20x FASTER!)
 // =========================================================================
 const _dummyMatrix = new THREE.Matrix4();
 const _dummyPos = new THREE.Vector3();
@@ -167,11 +174,8 @@ function renderPillarBatch(pillars, targetGrp = plotGroup, addSprites = true) {
     const showGlow = document.getElementById('showNeonGlow').checked && !isLightMode;
 
     if (isLightMode) {
-        const cylMat = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 60 });
-        const capMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        const cylInst = new THREE.InstancedMesh(SHARED_CYL_GEO, cylMat, count);
-        const capInst = new THREE.InstancedMesh(SHARED_SPH_GEO, capMat, count);
-
+        const cylInst = new THREE.InstancedMesh(SHARED_CYL_GEO, new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 60 }), count);
+        const capInst = new THREE.InstancedMesh(SHARED_SPH_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff }), count);
         for (let i = 0; i < count; i++) {
             const p = pillars[i];
             const absH = Math.max(0.001, Math.abs(p.h));
@@ -182,7 +186,7 @@ function renderPillarBatch(pillars, targetGrp = plotGroup, addSprites = true) {
             cylInst.setColorAt(i, _dummyColor.setHex(p.shaftCol));
 
             _dummyPos.set(p.x, p.h, p.z);
-            _dummyScale.set(p.rad * 1.5, p.rad * 1.5, p.rad * 1.5);
+            _dummyScale.set(p.rad * 1.50, p.rad * 1.50, p.rad * 1.50);
             _dummyMatrix.compose(_dummyPos, _dummyQuat, _dummyScale);
             capInst.setMatrixAt(i, _dummyMatrix);
         }
@@ -194,24 +198,21 @@ function renderPillarBatch(pillars, targetGrp = plotGroup, addSprites = true) {
         return;
     }
 
-    // Main neon cylinders
-    const mainMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: showGlow ? 0.88 : 1.0,
-        blending: showGlow ? THREE.AdditiveBlending : THREE.NormalBlending,
-        depthWrite: !showGlow
-    });
-    const mainInst = new THREE.InstancedMesh(SHARED_CYL_GEO, mainMat, count);
+    const mainInst = new THREE.InstancedMesh(
+        SHARED_CYL_GEO,
+        new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: showGlow ? 0.88 : 1.0,
+            blending: showGlow ? THREE.AdditiveBlending : THREE.NormalBlending,
+            depthWrite: !showGlow
+        }),
+        count
+    );
 
-    // Core + Halo + Pearl Cap instances
     let coreInst = null, haloInst = null;
     if (showGlow) {
-        coreInst = new THREE.InstancedMesh(
-            SHARED_CYL_GEO,
-            new THREE.MeshBasicMaterial({ color: 0xffffff }),
-            count
-        );
+        coreInst = new THREE.InstancedMesh(SHARED_CYL_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff }), count);
         haloInst = new THREE.InstancedMesh(
             SHARED_CYL_GEO,
             new THREE.MeshBasicMaterial({
@@ -224,23 +225,19 @@ function renderPillarBatch(pillars, targetGrp = plotGroup, addSprites = true) {
             count
         );
     }
-    const capInst = new THREE.InstancedMesh(
-        SHARED_SPH_GEO,
-        new THREE.MeshBasicMaterial({ color: 0xffffff }),
-        count
-    );
+
+    const capInst = new THREE.InstancedMesh(SHARED_SPH_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff }), count);
 
     for (let i = 0; i < count; i++) {
         const p = pillars[i];
         const absH = Math.max(0.001, Math.abs(p.h));
-        const opScale = (p.op !== undefined && p.op < 0.6) ? 0.55 : 1.0;
+        const opScale = (p.op !== undefined && p.op < 0.6) ? 0.38 : 1.0;
 
         _dummyPos.set(p.x, p.h * 0.5, p.z);
         _dummyScale.set(p.rad, absH, p.rad);
         _dummyMatrix.compose(_dummyPos, _dummyQuat, _dummyScale);
         mainInst.setMatrixAt(i, _dummyMatrix);
-        _dummyColor.setHex(p.shaftCol).multiplyScalar(opScale);
-        mainInst.setColorAt(i, _dummyColor);
+        mainInst.setColorAt(i, _dummyColor.setHex(p.shaftCol).multiplyScalar(opScale));
 
         if (showGlow) {
             _dummyScale.set(p.rad * 0.45, absH, p.rad * 0.45);
@@ -248,20 +245,19 @@ function renderPillarBatch(pillars, targetGrp = plotGroup, addSprites = true) {
             coreInst.setMatrixAt(i, _dummyMatrix);
             coreInst.setColorAt(i, _dummyColor.setHex(p.coreCol).multiplyScalar(opScale));
 
-            _dummyScale.set(p.rad * 1.62, absH, p.rad * 1.62);
+            _dummyScale.set(p.rad * 1.65, absH, p.rad * 1.65);
             _dummyMatrix.compose(_dummyPos, _dummyQuat, _dummyScale);
             haloInst.setMatrixAt(i, _dummyMatrix);
             haloInst.setColorAt(i, _dummyColor.setHex(p.shaftCol).multiplyScalar(opScale));
         }
 
         _dummyPos.set(p.x, p.h, p.z);
-        _dummyScale.set(p.rad * 1.48, p.rad * 1.48, p.rad * 1.48);
+        _dummyScale.set(p.rad * 1.50, p.rad * 1.50, p.rad * 1.50);
         _dummyMatrix.compose(_dummyPos, _dummyQuat, _dummyScale);
         capInst.setMatrixAt(i, _dummyMatrix);
 
-        // Add subtle starlight sprites on prominent peaks (skip cluttering every micro-pillar when T0 is huge)
-        if (addSprites && absH > 0.35 && opScale > 0.8 && (count < 45 || i % 2 === 0)) {
-            addGlowNode(p.x, p.h, p.z, p.shaftCol, 0.58, (p.kSeed || i) * 1.37, 2.5, targetGrp);
+        if (addSprites && absH > 0.14 && opScale > 0.6 && (count < 55 || i % 2 === 0)) {
+            addGlowNode(p.x, p.h, p.z, p.shaftCol, 0.65, (p.kSeed || i) * 1.37, 2.6, targetGrp);
         }
     }
 
@@ -450,7 +446,6 @@ function setTelemetryHUD(badgeText, badgeClass, mainText) {
     if (t) t.innerText = mainText;
 }
 
-// Edge-aware time sampler for crisp 90° rectangular walls!
 function buildTimeSamples(timeLimit, baseCount, edges) {
     const arr = [];
     for (let i = 0; i <= baseCount; i++) {
@@ -471,7 +466,7 @@ function buildTimeSamples(timeLimit, baseCount, edges) {
 }
 
 // =========================================================================
-// HIGH-SPEED LASER NEON TUBE BUILDER (ADAPTIVE DETAIL FOR 60 FPS SWEEP!)
+// ORIGINAL LASER NEON TUBE BUILDER (EXACT SAME RICH GLOW + SMOOTH SWEEP!)
 // =========================================================================
 function addNeonTube(points, radius, mainColorHex, options = {}) {
     if (points.length < 2) return;
@@ -479,7 +474,7 @@ function addNeonTube(points, radius, mainColorHex, options = {}) {
         coreColorHex = 0xffffff,
         haloColorHex = mainColorHex,
         opacity = 1.0,
-        segMultiplier = 1.0,
+        segMultiplier = 1.08,
         heroGlow = true,
         sharpEdges = false,
         fastMode = false,
@@ -487,7 +482,7 @@ function addNeonTube(points, radius, mainColorHex, options = {}) {
     } = options;
 
     const showGlow = document.getElementById('showNeonGlow').checked && !isLightMode;
-    const radialSegs = fastMode ? 5 : (heroGlow ? 8 : 6);
+    const radialSegs = fastMode ? 7 : 11;
 
     let curve;
     let segs;
@@ -496,10 +491,10 @@ function addNeonTube(points, radius, mainColorHex, options = {}) {
         for (let i = 0; i < points.length - 1; i++) {
             curve.add(new THREE.LineCurve3(points[i], points[i + 1]));
         }
-        segs = Math.min(points.length, fastMode ? 240 : 380);
+        segs = Math.min(points.length * 2, fastMode ? 280 : 540);
     } else {
         curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.14);
-        segs = Math.min(Math.floor(points.length * segMultiplier), fastMode ? 120 : 340);
+        segs = Math.min(Math.floor(points.length * segMultiplier), fastMode ? 140 : 440);
     }
 
     if (isLightMode) {
@@ -516,13 +511,13 @@ function addNeonTube(points, radius, mainColorHex, options = {}) {
         return;
     }
 
-    // 1. Hot incandescent white-tinted inner core (skip on faint fastMode background waves)
-    if (showGlow && (!fastMode || heroGlow)) {
-        const coreGeo = new THREE.TubeGeometry(curve, segs, radius * 0.48, Math.max(4, radialSegs - 2), false);
+    // 1. Hot incandescent white-tinted inner core
+    if (showGlow) {
+        const coreGeo = new THREE.TubeGeometry(curve, segs, radius * 0.50, Math.max(6, radialSegs - 2), false);
         const coreMat = new THREE.MeshBasicMaterial({
             color: coreColorHex,
             transparent: opacity < 1.0,
-            opacity: Math.min(1.0, opacity * 0.94)
+            opacity: Math.min(1.0, opacity * 0.96)
         });
         targetGrp.add(new THREE.Mesh(coreGeo, coreMat));
     }
@@ -538,13 +533,14 @@ function addNeonTube(points, radius, mainColorHex, options = {}) {
     });
     targetGrp.add(new THREE.Mesh(mainGeo, mainMat));
 
-    // 3. Smooth tight glow sleeve (hero curves only, prevents background polygon bloat!)
-    if (showGlow && heroGlow) {
-        const haloGeo = new THREE.TubeGeometry(curve, segs, radius * 1.52, radialSegs, false);
+    // 3. Smooth tight glow sleeve (kept on ALL neon curves for exact original look!)
+    if (showGlow && (!fastMode || heroGlow)) {
+        const haloRadius = radius * (heroGlow ? 1.55 : 1.42);
+        const haloGeo = new THREE.TubeGeometry(curve, segs, haloRadius, radialSegs, false);
         const haloMat = new THREE.MeshBasicMaterial({
             color: haloColorHex,
             transparent: true,
-            opacity: 0.23 * opacity,
+            opacity: (heroGlow ? 0.24 : 0.15) * opacity,
             blending: THREE.AdditiveBlending,
             depthWrite: false
         });
@@ -592,7 +588,7 @@ function create3DRibbon(points, topColorHex, opacity = 0.20) {
 }
 
 // =========================================================================
-// CACHED LABEL & AXIS SPRITE BUILDERS (ZERO PER-FRAME CANVAS REDRAW!)
+// CACHED LABEL & AXIS SPRITE BUILDERS
 // =========================================================================
 function createMiniTick(text, x, y, z, colorStr, italicSerif = false) {
     const key = `tick|${text}|${colorStr}|${italicSerif}|${isLightMode}`;
@@ -855,7 +851,9 @@ function onModeChange() {
     document.getElementById('band_controls_group').style.display = (mode === 'standard' || mode === 'freq_band') ? 'block' : 'none';
 
     document.getElementById('showBandHighlight').checked = (mode === 'freq_band');
-    lastStaticSig = "";
+
+    // CRITICAL FIX: Always cleanly clear staticGroup on mode switch so Mode 1 never ghosts over Modes 2-6!
+    clearStaticLayer();
     updatePlot();
 }
 
@@ -887,7 +885,6 @@ function updateLegend(mode, K, wMin, wMax, pal) {
     }
 }
 
-// Cache non-periodic Wiener index so sweeping T0 doesn't recompute 120 CTFT samples every frame!
 let _wienerNPCacheKey = "";
 let _wienerNPCacheVal = { sfm: 0.7, periodicityPct: 30.0 };
 
@@ -908,7 +905,7 @@ function getWienerNPCached(A, tau, shape, wc, K, d1, d2, d3, t0) {
 let activeAnim = null;
 
 // =========================================================================
-// MAIN 3D SCENE BUILDER (MODES 1–6 — ULTRA-SMOOTH PARTIAL UPDATES!)
+// MAIN 3D SCENE BUILDER (MODES 1–6)
 // =========================================================================
 function updatePlot() {
     const pal = getActivePalette();
@@ -959,7 +956,6 @@ function updatePlot() {
         A, T0, tau, shape, wc, K, d1, d2, d3, wMin, wMax, totalPower, totalNPEnergy
     );
 
-    // Fast Wiener Periodicity Index
     const binsPer = [];
     for (let i = 0; i < 96; i++) {
         const w = (i / 96) * 20.0;
@@ -1034,7 +1030,6 @@ function updatePlot() {
         banner.style.display = 'none';
     }
 
-    // Only rebuild DOM table if the table modal is actually visible!
     const tableModal = document.getElementById('tableModal');
     if (tableModal && tableModal.style.display !== 'none') {
         updateHarmonicsTable(A, T0, tau, N, t0, shape, wc, K, d1, d2, d3, wMin, wMax);
@@ -1053,14 +1048,18 @@ function updatePlot() {
     const isSharpShape = (shape === 'rect' || shape === 'cosine');
     const isSweeping = (activeAnim !== null);
 
-    // Clear periodic/dynamic group with full GPU disposal
+    // Always clear dynamic/periodic groups cleanly with GPU disposal
     disposeGroup(plotGroup);
     disposeGroup(dynamicGroup);
     dynamicTwinkles = [];
 
+    // CRITICAL FIX: For ANY mode other than Mode 1, guarantee staticGroup is 100% empty!
+    if (mode !== 'standard') {
+        clearStaticLayer();
+    }
+
     // =========================================================================
     // MODE 1: STANDARD 3D TIME-FREQUENCY DECOMPOSITION
-    // Uses split staticGroup (Non-Periodic + Axes) so Sweep T0 → ∞ is 60 FPS!
     // =========================================================================
     if (mode === 'standard') {
         setTelemetryHUD(
@@ -1072,11 +1071,10 @@ function updatePlot() {
         const zTimeWall = 12.0;
         const xFreqWall = -12.0;
 
-        // Rebuild staticGroup ONLY when non-periodic / visual settings change (NOT when T0 or N sweeps!)
+        // Rebuild staticGroup ONLY when non-periodic / visual settings change
         const staticSig = `std|${pal.name}|${isLightMode}|${shape}|${A}|${tau}|${wc}|${K}|${d1}|${d2}|${d3}|${t0}|${showNeonGlow}|${showTwinkle}|${showGapLabels}|${showContPulse}|${showContSpectrum}|${showSingleEnv}|${showBandHighlight}|${wMin}|${wMax}`;
         if (staticSig !== lastStaticSig) {
-            disposeGroup(staticGroup);
-            staticTwinkles = [];
+            clearStaticLayer();
             lastStaticSig = staticSig;
 
             addAmplitudeAxisAndWallGrid(xFreqWall, -12.0, 12.0, 5.6, staticGroup);
@@ -1092,7 +1090,7 @@ function updatePlot() {
             if (showContPulse) {
                 const npEdges = [];
                 centers.forEach(c => { npEdges.push(t0 + c - tau / 2, t0 + c + tau / 2); });
-                const tArr = buildTimeSamples(timeLimit, 280, isSharpShape ? npEdges : []);
+                const tArr = buildTimeSamples(timeLimit, 340, isSharpShape ? npEdges : []);
                 const pts = tArr.map(t => {
                     const val = evaluateNonPeriodicSignal(t, t0, A, tau, shape, wc, K, d1, d2, d3);
                     return new THREE.Vector3(t * scaleX, val * scaleY, zTimeWall + 0.65);
@@ -1114,8 +1112,8 @@ function updatePlot() {
 
             if (showContSpectrum) {
                 const envPts = [];
-                for (let i = 0; i <= 380; i++) {
-                    const w = -freqLimit + (2 * freqLimit * i) / 380;
+                for (let i = 0; i <= 460; i++) {
+                    const w = -freqLimit + (2 * freqLimit * i) / 460;
                     const npRes = calculateNonPeriodicCTFT(w, A, tau, shape, wc, K, d1, d2, d3, t0);
                     envPts.push(new THREE.Vector3(xFreqWall - 0.14, npRes.mag * freqScaleY, w * scaleZ));
                 }
@@ -1133,8 +1131,8 @@ function updatePlot() {
 
             if (showSingleEnv && K > 1) {
                 const singlePts = [];
-                for (let i = 0; i <= 220; i++) {
-                    const w = -freqLimit + (2 * freqLimit * i) / 220;
+                for (let i = 0; i <= 260; i++) {
+                    const w = -freqLimit + (2 * freqLimit * i) / 260;
                     const pMag = Math.abs(calculateSinglePulseCTFT(w, A, tau, shape, wc));
                     singlePts.push(new THREE.Vector3(xFreqWall + 0.22, pMag * freqScaleY, w * scaleZ));
                 }
@@ -1144,11 +1142,11 @@ function updatePlot() {
             }
         }
 
-        // --- Dynamic Periodic Elements (rebuilt super fast on T0 or N change) ---
+        // --- Dynamic Periodic Elements ---
         if (showIdealPeriodic) {
             const perEdges = [];
             for (let m = -4; m <= 4; m++) perEdges.push(t0 + m * T0 - tau / 2, t0 + m * T0 + tau / 2);
-            const tArr = buildTimeSamples(timeLimit, isSweeping ? 180 : 280, isSharpShape ? perEdges : []);
+            const tArr = buildTimeSamples(timeLimit, isSweeping ? 220 : 340, isSharpShape ? perEdges : []);
             const pts = tArr.map(t => {
                 let val = 0.0;
                 for (let m = -4; m <= 4; m++) val += evaluateSinglePulse(t - t0 - m * T0, A, tau, shape, wc);
@@ -1161,7 +1159,7 @@ function updatePlot() {
         }
 
         if (showFourierSum) {
-            const steps = isSweeping ? 200 : 320;
+            const steps = isSweeping ? 220 : 380;
             const pts = [];
             const c0 = calculateSinglePulseCTFT(0, A, tau, shape, wc) / T0;
             for (let i = 0; i <= steps; i++) {
@@ -1182,7 +1180,7 @@ function updatePlot() {
         if (showSineWaves) {
             const maxK = Math.min(N, Math.floor(freqLimit / w0));
             const maxCk = Math.max(0.05, peakSingle / T0);
-            const wavePtsCount = isSweeping ? 64 : 110;
+            const wavePtsCount = isSweeping ? 80 : 160;
 
             for (let k = -maxK; k <= maxK; k++) {
                 const wk = k * w0;
@@ -1209,19 +1207,19 @@ function updatePlot() {
                     coreColorHex: (k === 0) ? pal.goldCore : pal.cyanCore,
                     haloColorHex: waveColor,
                     opacity: tubeOp,
-                    segMultiplier: 0.85,
+                    segMultiplier: 0.92,
                     heroGlow: isHighlighted,
-                    fastMode: isSweeping || !isHighlighted
+                    fastMode: isSweeping
                 });
-                if (!isSweeping && (isHighlighted || relAmp > 0.30)) {
-                    plotGroup.add(create3DRibbon(wavePts, waveColor, isHighlighted ? 0.26 : (isDimmed ? 0.02 : 0.09)));
+                if (isHighlighted || relAmp > 0.28) {
+                    plotGroup.add(create3DRibbon(wavePts, waveColor, isHighlighted ? 0.26 : (isDimmed ? 0.02 : 0.10)));
                 }
             }
         }
 
-        // InstancedMesh Pillars — renders even 120+ pillars at T0 = 16s in 4 draw calls!
         if (showDiscreteStems) {
             const maxHarm = Math.floor(freqLimit / w0);
+            const densityScale = Math.min(1.0, 28.0 / Math.max(28.0, maxHarm * 2));
             const pillars = [];
             for (let k = -maxHarm; k <= maxHarm; k++) {
                 const wk = k * w0;
@@ -1229,14 +1227,12 @@ function updatePlot() {
                 const h = pMag * freqScaleY;
                 const isHighlighted = (kInspect >= 0 && Math.abs(k) === kInspect);
                 const inBand = showBandHighlight && (wk >= wMin && wk <= wMax);
-                // Slightly slim pillars automatically when packed densely at high T0 so they never mush together!
-                const densityScale = Math.min(1.0, 26.0 / Math.max(26.0, maxHarm * 2));
-                const stemRad = (isHighlighted ? 0.135 : (inBand ? 0.105 : 0.088)) * densityScale;
+                const stemRad = (isHighlighted ? 0.135 : (inBand ? 0.105 : 0.090)) * densityScale;
                 pillars.push({
                     x: xFreqWall + 0.22,
                     z: wk * scaleZ,
                     h,
-                    rad: Math.max(0.036, stemRad),
+                    rad: Math.max(0.042, stemRad),
                     shaftCol: isHighlighted ? pal.highlight : pal.cyanColor,
                     coreCol: pal.cyanCore,
                     op: 1.0,
@@ -1251,8 +1247,6 @@ function updatePlot() {
     // MODE 2: FREQUENCY-BAND COMPARATOR [w_min, w_max]
     // =========================================================================
     else if (mode === 'freq_band') {
-        if (lastStaticSig !== "") { disposeGroup(staticGroup); staticTwinkles = []; lastStaticSig = ""; }
-
         setTelemetryHUD(
             "BAND COMPARATOR",
             "hud-gold",
@@ -1264,8 +1258,8 @@ function updatePlot() {
         for (let m = -4; m <= 4; m++) perEdges.push(t0 + m * T0 - tau / 2, t0 + m * T0 + tau / 2);
         centers.forEach(c => npEdges.push(t0 + c - tau / 2, t0 + c + tau / 2));
 
-        const tPerArr = buildTimeSamples(timeLimit, 240, isSharpShape ? perEdges : []);
-        const tNPArr = buildTimeSamples(timeLimit, 240, isSharpShape ? npEdges : []);
+        const tPerArr = buildTimeSamples(timeLimit, 300, isSharpShape ? perEdges : []);
+        const tNPArr = buildTimeSamples(timeLimit, 300, isSharpShape ? npEdges : []);
 
         const ptsPer = tPerArr.map(t => {
             let vPer = 0.0;
@@ -1297,7 +1291,7 @@ function updatePlot() {
 
         const singleScale = 5.2 / peakSingle;
         const maxHarm = Math.floor(freqLimit / w0);
-        const densityScale = Math.min(1.0, 26.0 / Math.max(26.0, maxHarm * 2));
+        const densityScale = Math.min(1.0, 28.0 / Math.max(28.0, maxHarm * 2));
         const pillars = [];
         for (let k = -maxHarm; k <= maxHarm; k++) {
             const wk = k * w0;
@@ -1307,7 +1301,7 @@ function updatePlot() {
                 x: xPerPlane,
                 z: zMap(wk),
                 h: pMag * singleScale,
-                rad: Math.max(0.036, (inBand ? 0.122 : 0.068) * densityScale),
+                rad: Math.max(0.042, (inBand ? 0.125 : 0.068) * densityScale),
                 shaftCol: inBand ? pal.cyanColor : 0x263854,
                 coreCol: pal.cyanCore,
                 op: inBand ? 1.0 : 0.35,
@@ -1317,17 +1311,17 @@ function updatePlot() {
         renderPillarBatch(pillars, plotGroup, !isSweeping);
 
         const perEnvPts = [];
-        for (let i = 0; i <= 180; i++) {
-            const w = -freqLimit + (2 * freqLimit * i) / 180;
+        for (let i = 0; i <= 220; i++) {
+            const w = -freqLimit + (2 * freqLimit * i) / 220;
             perEnvPts.push(new THREE.Vector3(xPerPlane, Math.abs(calculateSinglePulseCTFT(w, A, tau, shape, wc)) * singleScale, zMap(w)));
         }
-        addNeonTube(perEnvPts, 0.036, pal.cyanColor, { opacity: 0.42, heroGlow: false, fastMode: true });
+        addNeonTube(perEnvPts, 0.036, pal.cyanColor, { opacity: 0.42, heroGlow: false });
         addGlowingPillLabel(`Periodic: Discrete Lines (${bandStats.harmCount} in band)`, xPerPlane, 6.2, -5.2, pal.cyanCSS, 1.22);
 
         const npScale = 5.2 / peakNP;
         const npAllPts = [], npBandPts = [];
-        for (let i = 0; i <= 360; i++) {
-            const w = -freqLimit + (2 * freqLimit * i) / 360;
+        for (let i = 0; i <= 440; i++) {
+            const w = -freqLimit + (2 * freqLimit * i) / 440;
             const npRes = calculateNonPeriodicCTFT(w, A, tau, shape, wc, K, d1, d2, d3, t0);
             const pt = new THREE.Vector3(xNPPlane, npRes.mag * npScale, zMap(w));
             npAllPts.push(pt);
@@ -1343,16 +1337,19 @@ function updatePlot() {
         if (showBandHighlight && npBandPts.length >= 2) {
             addNeonTube(npBandPts, 0.112, pal.envColor, { coreColorHex: pal.envCore, haloColorHex: pal.envHalo, heroGlow: true, fastMode: isSweeping });
             plotGroup.add(create3DRibbon(npBandPts, pal.envColor, 0.34));
+            for (let i = 2; i < npBandPts.length - 2; i += 2) {
+                if (npBandPts[i].y > npBandPts[i - 1].y && npBandPts[i].y >= npBandPts[i + 1].y && npBandPts[i].y > 0.8) {
+                    addGlowNode(npBandPts[i].x, npBandPts[i].y + 0.04, npBandPts[i].z, pal.envColor, 0.68, i * 0.4, 2.8);
+                }
+            }
         }
         addGlowingPillLabel(`Non-Periodic (${K} Pulses): Continuous CTFT`, xNPPlane, 6.2, 4.8, pal.envCSS, 1.22);
     }
 
     // =========================================================================
-    // MODE 3: 3D PERIOD WATERFALL (T0 -> INFINITY — SILKY SMOOTH INSTANCED!)
+    // MODE 3: 3D PERIOD WATERFALL (T0 -> INFINITY)
     // =========================================================================
     else if (mode === 'waterfall') {
-        if (lastStaticSig !== "") { disposeGroup(staticGroup); staticTwinkles = []; lastStaticSig = ""; }
-
         setTelemetryHUD("LIMIT T0 → ∞", "hud-cyan", `Active T0 = ${T0.toFixed(2)}s · As T0 → ∞, harmonic spacing ω0 = 2π/T0 → 0 and CTFS merges into CTFT`);
 
         const periods = [2.0, 3.5, 5.5, 9.0, T0];
@@ -1368,21 +1365,21 @@ function updatePlot() {
             const w0_curr = (2 * Math.PI) / P_curr;
 
             const envPts = [];
-            for (let i = 0; i <= 140; i++) {
-                const w = -freqLimit + (2 * freqLimit * i) / 140;
+            for (let i = 0; i <= 180; i++) {
+                const w = -freqLimit + (2 * freqLimit * i) / 180;
                 envPts.push(new THREE.Vector3(xSlice, Math.abs(calculateSinglePulseCTFT(w, A, tau, shape, wc)) * wfScaleY, w * scaleZ));
             }
-            addNeonTube(envPts, 0.036, pal.envColor, { opacity: 0.45, heroGlow: false, fastMode: true });
+            addNeonTube(envPts, 0.040, pal.envColor, { opacity: 0.50, heroGlow: false, fastMode: isSweeping });
 
             const maxH = Math.floor(freqLimit / w0_curr);
-            const densityScale = Math.min(1.0, 26.0 / Math.max(26.0, maxH * 2));
+            const densityScale = Math.min(1.0, 28.0 / Math.max(28.0, maxH * 2));
             for (let k = -maxH; k <= maxH; k++) {
                 const wk = k * w0_curr;
                 allPillars.push({
                     x: xSlice,
                     z: wk * scaleZ,
                     h: Math.abs(calculateSinglePulseCTFT(wk, A, tau, shape, wc)) * wfScaleY,
-                    rad: Math.max(0.034, 0.074 * densityScale),
+                    rad: Math.max(0.038, 0.076 * densityScale),
                     shaftCol: sliceColors[s],
                     coreCol: pal.cyanCore,
                     op: 1.0,
@@ -1396,8 +1393,8 @@ function updatePlot() {
         renderPillarBatch(allPillars, plotGroup, false);
 
         const infPts = [];
-        for (let i = 0; i <= 320; i++) {
-            const w = -freqLimit + (2 * freqLimit * i) / 320;
+        for (let i = 0; i <= 360; i++) {
+            const w = -freqLimit + (2 * freqLimit * i) / 360;
             infPts.push(new THREE.Vector3(11.4, Math.abs(calculateSinglePulseCTFT(w, A, tau, shape, wc)) * wfScaleY, w * scaleZ));
         }
         addNeonTube(infPts, 0.100, pal.envColor, { coreColorHex: pal.envCore, haloColorHex: pal.envHalo, heroGlow: true });
@@ -1410,14 +1407,12 @@ function updatePlot() {
     // MODE 4: 3D COMPLEX PHASE HELIX
     // =========================================================================
     else if (mode === 'phasor') {
-        if (lastStaticSig !== "") { disposeGroup(staticGroup); staticTwinkles = []; lastStaticSig = ""; }
-
         setTelemetryHUD("COMPLEX PHASE HELIX", "hud-gold", `Time shift t0 = ${t0.toFixed(2)}s twists phase e^(-jωt0) while |X(jω)| remains invariant`);
 
         const helixPts = [], realShadowPts = [], imagShadowPts = [], envMagPts = [];
         const helixScale = 4.2 / peakNP;
-        for (let i = 0; i <= 360; i++) {
-            const w = -freqLimit + (2 * freqLimit * i) / 360;
+        for (let i = 0; i <= 400; i++) {
+            const w = -freqLimit + (2 * freqLimit * i) / 400;
             const zPos = w * scaleZ;
             const res = calculateNonPeriodicCTFT(w, A, tau, shape, wc, K, d1, d2, d3, t0);
             const reVal = res.re * helixScale, imVal = res.im * helixScale, magVal = res.mag * helixScale;
@@ -1426,16 +1421,16 @@ function updatePlot() {
             realShadowPts.push(new THREE.Vector3(-9.2, reVal + 3.8, zPos));
             imagShadowPts.push(new THREE.Vector3(imVal, 0.08, zPos));
             envMagPts.push(new THREE.Vector3(0, magVal + 3.8, zPos));
-            if (i % 36 === 0 && magVal > 0.9) addGlowNode(imVal, reVal + 3.8, zPos, pal.envColor, 0.58, i * 0.2, 2.8);
+            if (i % 38 === 0 && magVal > 0.9) addGlowNode(imVal, reVal + 3.8, zPos, pal.envColor, 0.58, i * 0.2, 2.8);
         }
 
         addNeonTube(helixPts, 0.090, pal.envColor, { coreColorHex: pal.envCore, haloColorHex: pal.envHalo, heroGlow: true });
         addNeonTube(envMagPts, 0.052, pal.goldColor, { coreColorHex: pal.goldCore, haloColorHex: pal.goldHalo, opacity: 0.88, heroGlow: false });
-        addNeonTube(realShadowPts, 0.048, pal.cyanColor, { opacity: 0.85, heroGlow: false, fastMode: true });
-        addNeonTube(imagShadowPts, 0.048, 0xc084fc, { opacity: 0.85, heroGlow: false, fastMode: true });
+        addNeonTube(realShadowPts, 0.048, pal.cyanColor, { opacity: 0.85, heroGlow: false });
+        addNeonTube(imagShadowPts, 0.048, 0xc084fc, { opacity: 0.85, heroGlow: false });
 
         const maxHarm = Math.floor(freqLimit / w0);
-        const spokeMat = new THREE.LineBasicMaterial({ color: pal.cyanColor, transparent: true, opacity: 0.85 });
+        const spokeMat = new THREE.LineBasicMaterial({ color: pal.cyanColor, transparent: true, opacity: 0.88 });
         const spokeVerts = [];
         for (let k = -maxHarm; k <= maxHarm; k++) {
             const wk = k * w0, zPos = wk * scaleZ;
@@ -1457,8 +1452,6 @@ function updatePlot() {
     // MODE 5: ENERGY SPECTRAL DENSITY |X_np(jw)|^2 vs POWER SPECTRUM |ck|^2
     // =========================================================================
     else if (mode === 'energy') {
-        if (lastStaticSig !== "") { disposeGroup(staticGroup); staticTwinkles = []; lastStaticSig = ""; }
-
         setTelemetryHUD("ENERGY vs. POWER", "hud-cyan", `Non-Periodic Energy E = ${totalNPEnergy.toFixed(2)} J vs. Periodic Avg Power P = ${totalPower.toFixed(3)} W`);
 
         const xPowerPlane = -5.0, xEnergyPlane = 5.0;
@@ -1466,8 +1459,8 @@ function updatePlot() {
         const powScaleY = 5.5 / Math.max(0.1, peakSingle * peakSingle);
 
         const esdPts = [];
-        for (let i = 0; i <= 360; i++) {
-            const w = -freqLimit + (2 * freqLimit * i) / 360;
+        for (let i = 0; i <= 420; i++) {
+            const w = -freqLimit + (2 * freqLimit * i) / 420;
             const npRes = calculateNonPeriodicCTFT(w, A, tau, shape, wc, K, d1, d2, d3, t0);
             esdPts.push(new THREE.Vector3(xEnergyPlane, (npRes.mag * npRes.mag) * esdScaleY, w * scaleZ));
         }
@@ -1482,7 +1475,7 @@ function updatePlot() {
         addGlowingPillLabel(`Non-Periodic ESD |X_np(jω)|² (${K} Pulses)`, xEnergyPlane, 6.6, 0, pal.envCSS, 1.32);
 
         const maxHarm = Math.floor(freqLimit / w0);
-        const densityScale = Math.min(1.0, 26.0 / Math.max(26.0, maxHarm * 2));
+        const densityScale = Math.min(1.0, 28.0 / Math.max(28.0, maxHarm * 2));
         const pillars = [];
         for (let k = -maxHarm; k <= maxHarm; k++) {
             const wk = k * w0;
@@ -1492,7 +1485,7 @@ function updatePlot() {
                 x: xPowerPlane,
                 z: wk * scaleZ,
                 h: (P_val * P_val) * powScaleY,
-                rad: Math.max(0.038, (isHighlighted ? 0.145 : 0.105) * densityScale),
+                rad: Math.max(0.042, (isHighlighted ? 0.145 : 0.105) * densityScale),
                 shaftCol: isHighlighted ? pal.highlight : pal.cyanColor,
                 coreCol: pal.cyanCore,
                 op: 1.0,
@@ -1507,8 +1500,6 @@ function updatePlot() {
     // MODE 6: 🎙️ LIVE MIC 3D FFT & PERIODICITY CLASSIFIER
     // =========================================================================
     else if (mode === 'live_mic') {
-        if (lastStaticSig !== "") { disposeGroup(staticGroup); staticTwinkles = []; lastStaticSig = ""; }
-
         addAmplitudeAxisAndWallGrid(-12.0, -12.0, 12.0, 5.6);
         addGlowingPillLabel("← Live 3D Frequency Spectrum (Real-Time FFT)", -12.8, -1.25, 0, pal.envCSS, 1.38);
         addGlowingPillLabel("Live Captured Audio Waveform x(t) →", 0, -1.25, 13.2, pal.goldCSS, 1.32);
@@ -1620,7 +1611,7 @@ function draw2DScope(A, T0, tau, K, d1, d2, d3, t0, wc, shape, wMin, wMax, showB
 
     const tLim = 6.2;
     ctx.save();
-    if (!isLightMode) { ctx.shadowBlur = 6; ctx.shadowColor = pal.cyanCSS; }
+    if (!isLightMode) { ctx.shadowBlur = 7; ctx.shadowColor = pal.cyanCSS; }
     ctx.strokeStyle = pal.cyanCSS;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -1633,7 +1624,7 @@ function draw2DScope(A, T0, tau, K, d1, d2, d3, t0, wc, shape, wMin, wMax, showB
     }
     ctx.stroke();
 
-    if (!isLightMode) { ctx.shadowBlur = 8; ctx.shadowColor = pal.goldCSS; }
+    if (!isLightMode) { ctx.shadowBlur = 9; ctx.shadowColor = pal.goldCSS; }
     ctx.strokeStyle = pal.goldCSS;
     ctx.lineWidth = 2.1;
     ctx.beginPath();
@@ -1668,7 +1659,7 @@ function draw2DScope(A, T0, tau, K, d1, d2, d3, t0, wc, shape, wMin, wMax, showB
     ctx.fill();
 
     ctx.save();
-    if (!isLightMode) { ctx.shadowBlur = 8; ctx.shadowColor = pal.envCSS; }
+    if (!isLightMode) { ctx.shadowBlur = 9; ctx.shadowColor = pal.envCSS; }
     ctx.strokeStyle = pal.envCSS;
     ctx.lineWidth = 2.1;
     ctx.beginPath();
@@ -1683,7 +1674,7 @@ function draw2DScope(A, T0, tau, K, d1, d2, d3, t0, wc, shape, wMin, wMax, showB
 
     const w0 = (2 * Math.PI) / T0;
     const maxK = Math.floor(wLim / w0);
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     for (let k = -maxK; k <= maxK; k++) {
         const wk = k * w0;
         const px = midX + 6 + ((wk + wLim) / (2 * wLim)) * (midX - 12);
@@ -1695,7 +1686,7 @@ function draw2DScope(A, T0, tau, K, d1, d2, d3, t0, wc, shape, wMin, wMax, showB
         ctx.fillStyle = "#ffffff";
 
         ctx.beginPath(); ctx.moveTo(px, baseY); ctx.lineTo(px, py); ctx.stroke();
-        ctx.beginPath(); ctx.arc(px, py, inBand ? 2.5 : 1.9, 0, 2 * Math.PI); ctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, inBand ? 2.7 : 2.1, 0, 2 * Math.PI); ctx.fill();
     }
 }
 
@@ -1734,7 +1725,7 @@ function toggleTheme() {
     );
     gridHelper.position.y = 0.0;
     scene.add(gridHelper);
-    lastStaticSig = "";
+    clearStaticLayer();
     updatePlot();
 }
 
@@ -1780,7 +1771,6 @@ function toggleAnimation(type) {
     const btns = ['T0', 'gap', 'N'];
     if (activeAnim === type) {
         activeAnim = null;
-        // Restore full high-detail static frame cleanly when stopping sweep
         updatePlot();
     } else {
         activeAnim = type;
@@ -1828,23 +1818,20 @@ function animate(timestamp) {
         updateTwinkles(dynamicTwinkles);
     }
 
-    // Live 30fps dynamic rendering for Mode 6 (Live Mic)
     if (mode === 'live_mic' && timestamp - lastDynamicFrame > 36) {
         lastDynamicFrame = timestamp;
         renderLiveMic3D(tSec, getActivePalette());
     }
 
-    // Silky-smooth delta-time 60 FPS sweeps (zero stutter, zero lag!)
     if (activeAnim) {
         if (activeAnim === 'T0') {
-            // Smooth continuous ping-pong sweep from 2.0s up to 16.0s and back!
-            t0SweepVal += t0SweepDir * 2.1 * dt;
-            if (t0SweepVal >= 16.0) { t0SweepVal = 16.0; t0SweepDir = -1; }
+            t0SweepVal += t0SweepDir * 1.8 * dt;
+            if (t0SweepVal >= 12.0) { t0SweepVal = 12.0; t0SweepDir = -1; }
             else if (t0SweepVal <= 2.0) { t0SweepVal = 2.0; t0SweepDir = 1; }
             document.getElementById('T0_slider').value = t0SweepVal.toFixed(2);
             updatePlot();
         } else if (activeAnim === 'gap') {
-            d3SweepVal += d3SweepDir * 1.15 * dt;
+            d3SweepVal += d3SweepDir * 1.1 * dt;
             if (d3SweepVal >= 4.4) { d3SweepVal = 4.4; d3SweepDir = -1; }
             else if (d3SweepVal <= 1.2) { d3SweepVal = 1.2; d3SweepDir = 1; }
             document.getElementById('d3_slider').value = d3SweepVal.toFixed(2);

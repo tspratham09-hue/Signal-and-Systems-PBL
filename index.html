@@ -97,17 +97,17 @@
 
             <div id="gap1_group">
                 <label><span>Gap 1 (Wave 1 ↔ 2, d1):</span><span id="d1_val" class="val-red">1.5 s</span></label>
-                <input type="range" id="d1_slider" min="1.1" max="3.8" step="0.05" value="1.5" oninput="updatePlot()">
+                <input type="range" id="d1_slider" min="1.1" max="3.8" step="0.1" value="1.5" oninput="updatePlot()">
             </div>
 
             <div id="gap2_group">
                 <label><span>Gap 2 (Wave 2 ↔ 3, d2):</span><span id="d2_val" class="val-red">2.6 s</span></label>
-                <input type="range" id="d2_slider" min="1.1" max="4.2" step="0.05" value="2.6" oninput="updatePlot()">
+                <input type="range" id="d2_slider" min="1.1" max="4.2" step="0.1" value="2.6" oninput="updatePlot()">
             </div>
 
             <div id="gap3_group">
                 <label><span>Gap 3 (Wave 3 ↔ 4, d3):</span><span id="d3_val" class="val-red">3.9 s</span></label>
-                <input type="range" id="d3_slider" min="1.1" max="4.4" step="0.02" value="3.9" oninput="updatePlot()">
+                <input type="range" id="d3_slider" min="1.1" max="4.4" step="0.05" value="3.9" oninput="updatePlot()">
             </div>
 
             <div class="mini-hint" id="gap_status_hint">
@@ -122,7 +122,7 @@
             <input type="range" id="A_slider" min="0.5" max="2.0" step="0.1" value="1.0" oninput="updatePlot()">
 
             <label><span>Periodic Spacing (T0):</span><span id="T0_val" class="val-badge">4.00 s</span></label>
-            <input type="range" id="T0_slider" min="2.0" max="16.0" step="0.02" value="4.0" oninput="updatePlot()">
+            <input type="range" id="T0_slider" min="2.0" max="12.0" step="0.05" value="4.0" oninput="updatePlot()">
 
             <label><span>Pulse Width (τ):</span><span id="tau_val" class="val-badge">0.8 s</span></label>
             <input type="range" id="tau_slider" min="0.3" max="2.0" step="0.1" value="0.8" oninput="updatePlot()">

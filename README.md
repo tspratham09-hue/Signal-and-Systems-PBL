@@ -1,6 +1,6 @@
 # SpectraPulse 3D — Periodic (CTFS) vs. Non-Periodic (CTFT) Visualizer
 
-**Live Interactive Simulation:** [[https://tspratham09-hue.github.io/Testing-for-SS-PBL/](https://tspratham09-hue.github.io/Testing-for-SS-PBL/](https://tspratham09-hue.github.io/Signal-and-Systems-PBL/))
+**Live Interactive Simulation:** [[(https://tspratham09-hue.github.io/Signal-and-Systems-PBL/)])
 
 ## Project Overview
 This interactive 3D engineering tool investigates **how periodic and non-periodic continuous-time signals behave and vary in the frequency domain** using **Continuous-Time Fourier Series (CTFS)** and **Continuous-Time Fourier Transform (CTFT)** concepts.
